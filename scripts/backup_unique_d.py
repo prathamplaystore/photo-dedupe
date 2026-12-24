@@ -79,15 +79,26 @@ print(f"Total files to copy: {len(to_copy)}")
 
 os.makedirs(args.backup_root, exist_ok=True)
 
+
+def _norm(path):
+    # D:/Pictures, D:\Pictures\ and d:\pictures must all name the same folder.
+    return os.path.normcase(os.path.abspath(path))
+
+
+source_root = _norm(args.source_root)
 manifest_rows = []
 copied = skipped_exists = errors = 0
 for row in to_copy:
     src = row["path"]
-    if not src.lower().startswith(args.source_root.lower()):
+    try:
+        under_root = os.path.commonpath([_norm(src), source_root]) == source_root
+    except ValueError:  # different drives
+        under_root = False
+    if not under_root:
         print(f"WARNING: path not under --source-root, skipping: {src}")
         errors += 1
         continue
-    rel = os.path.relpath(src, args.source_root)
+    rel = os.path.relpath(os.path.abspath(src), os.path.abspath(args.source_root))  # keeps the original casing
     dest = os.path.join(args.backup_root, rel)
     if os.path.exists(dest):
         skipped_exists += 1
