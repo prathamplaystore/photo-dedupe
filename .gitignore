@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# dedupe artifacts -- these hold your file names and folder paths; never commit them
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite.log
+*.db
+*.log
+*.csv
+*.out
+*.pkl
+report.html
+_duplicates_review/
+
+# local working notes
+CLAUDE.md
+SESSION_HANDOFF.md

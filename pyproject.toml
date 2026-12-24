@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photodedupe"
+version = "0.1.0"
+description = "Cross-drive photo/video duplicate finder & organizer (review-only, never auto-deletes)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# Needed from Phase 3 (metadata) and Phase 4 (perceptual hashing) onward.
+media = [
+    "Pillow>=10.0",
+    "pillow-heif>=0.15",
+    "imagehash>=4.3",
+    "exifread>=3.0",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+photodedupe = "photodedupe.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["photodedupe*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
