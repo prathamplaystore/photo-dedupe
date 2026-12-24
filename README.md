@@ -45,7 +45,7 @@ the laptop to sleep, rerun the command and it carries on where it stopped.
 Python 3.11 or newer.
 
 ```bash
-pip install git+https://github.com/prathamplaystore-svg/photo-dedupe
+pip install git+https://github.com/prathamplaystore/photo-dedupe
 photodedupe --help
 ```
 
@@ -116,7 +116,7 @@ your machine. The `.gitignore` keeps them out of git, so don't force-add them.
 ## Develop
 
 ```bash
-git clone https://github.com/prathamplaystore-svg/photo-dedupe
+git clone https://github.com/prathamplaystore/photo-dedupe
 cd photo-dedupe
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip install -e ".[dev]"
