@@ -17,7 +17,7 @@ the same picture could exist five times under five names.
 The first version was written over two days to answer one question: *what would I lose
 if I wiped this drive?* It compared about 103,000 files across the two locations, and
 copied off only what truly existed nowhere else. Pointed at a single "organised" backup
-folder of 11,000 files afterwards, it found **16.8 GB** of duplicates, more than half of
+folder of 11,000 files afterwards, it found **10 GB** of duplicates, about a third of
 them near copies that a byte-for-byte checker would have missed.
 
 The rule from day one: **a tool like this should never be the one that deletes your
