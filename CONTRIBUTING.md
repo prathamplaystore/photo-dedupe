@@ -15,8 +15,10 @@ Thanks for wanting to help. Ideas, bug reports and pull requests are all welcome
 ## Getting set up
 
 ```bash
+git clone https://github.com/prathamplaystore-svg/photo-dedupe
+cd photo-dedupe
 python -m venv .venv
-.venv/bin/pip install -e ".[media,dev]"      # Windows: .venv\Scripts\pip ...
+.venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip ...
 .venv/bin/python -m pytest
 ```
 

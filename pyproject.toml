@@ -11,16 +11,14 @@ license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
     "tqdm>=4.66",
-]
-
-[project.optional-dependencies]
-# Needed from Phase 3 (metadata) and Phase 4 (perceptual hashing) onward.
-media = [
     "Pillow>=10.0",
-    "pillow-heif>=0.15",
+    "pillow-heif>=0.15",   # iPhone .heic
     "imagehash>=4.3",
     "exifread>=3.0",
 ]
+
+[project.optional-dependencies]
+media = []   # kept so older `pip install ".[media]"` commands still work
 dev = [
     "pytest>=8.0",
 ]

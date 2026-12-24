@@ -45,12 +45,11 @@ the laptop to sleep, rerun the command and it carries on where it stopped.
 Python 3.11 or newer.
 
 ```bash
-python -m venv .venv
-.venv/bin/pip install -e ".[media]"        # Windows: .venv\Scripts\pip install -e ".[media]"
+pip install git+https://github.com/prathamplaystore-svg/photo-dedupe
+photodedupe --help
 ```
 
-`[media]` adds Pillow, pillow-heif (iPhone `.heic`), imagehash and exifread, which the
-metadata and near-duplicate steps need. For video metadata, install
+This brings Pillow, pillow-heif (iPhone `.heic`), imagehash and exifread with it. For video metadata, install
 [ffmpeg](https://ffmpeg.org/) so `ffprobe` is on your PATH; without it videos are still
 hashed, just without dates and durations.
 
@@ -117,7 +116,10 @@ your machine. The `.gitignore` keeps them out of git, so don't force-add them.
 ## Develop
 
 ```bash
-.venv/bin/pip install -e ".[media,dev]"
+git clone https://github.com/prathamplaystore-svg/photo-dedupe
+cd photo-dedupe
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip install -e ".[dev]"
 .venv/bin/python -m pytest
 ```
 
