@@ -34,7 +34,8 @@ finished. That's where you come in.
   copy, a slight crop or a re-save. Found by perceptual hash (pHash).
 - **Which copy to keep:** per group it prefers the copy with EXIF data, then the larger
   file, then one *not* in a `WhatsApp` / `Telegram` / `Downloads` / `Cache` folder, then
-  the older one.
+  one you filed into a named folder over one still in `DCIM` / `Camera Roll` /
+  `Screenshots`, then the older one.
 
 Everything lives in one SQLite file, so every step is resumable: unplug the drive, put
 the laptop to sleep, rerun the command and it carries on where it stopped.
@@ -90,6 +91,10 @@ One row per duplicate group, sorted by space you'd get back:
 | `cross_drive` | whether the copies are on different drives |
 | `recommended_keep`, `recommended_remove` | the suggestion; it's yours to override |
 | `all_paths` | every file in the group |
+
+Each file appears in at most one place to remove. Byte-identical copies are settled in
+their `exact` row; a `near` row then compares the kept copy against visually similar,
+*different* files, so the rows never contradict each other.
 
 Open it in a spreadsheet, check the groups, and remove what you agree with. An `apply`
 command that moves (never deletes) the extras into a quarantine folder is planned but not
