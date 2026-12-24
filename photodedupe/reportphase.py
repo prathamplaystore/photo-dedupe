@@ -85,6 +85,7 @@ def _pick_keep(members: list[dict]) -> dict:
             1 if _in_junk_folder(m["path"]) else 0,
             1 if _in_generic_folder(m["path"]) else 0,
             m["mtime"],
+            m["path"],  # final tie-break, so the same files always give the same keeper
         )
 
     return sorted(members, key=sort_key)[0]
@@ -125,25 +126,41 @@ def build_report(conn) -> list[dict]:
         all_paths.update(g["paths"])
     lookup = _file_lookup(conn, all_paths)
 
+    # Every byte-identical copy is also a pHash distance-0 match, so near
+    # groups overlap the exact groups. Collapse each exact copy to the keeper
+    # its exact group picked: a near group then only weighs *different*
+    # images against each other, and can never advise removing the file an
+    # exact row says to keep. Near groups that collapse to a single image are
+    # just exact duplicates seen twice, and are dropped.
+    canonical: dict[str, str] = {}
+    for g in exact_groups:
+        members = [lookup[p] for p in g["paths"] if p in lookup]
+        if len(members) >= 2:
+            keeper = _pick_keep(members)["path"]
+            canonical.update((m["path"], keeper) for m in members)
+
     rows = []
     for g in groups:
-        members = [lookup[p] for p in g["paths"] if p in lookup]
+        paths = g["paths"]
+        if g["match_type"] == "near":
+            paths = sorted({canonical.get(p, p) for p in paths})
+        members = [lookup[p] for p in paths if p in lookup]
         if len(members) < 2:
-            continue  # a referenced file vanished from `files` since grouping
+            continue  # exact duplicates only, or a file vanished from `files` since grouping
         keep = _pick_keep(members)
         remove = [m["path"] for m in members if m["path"] != keep["path"]]
         rows.append(
             {
                 "match_type": g["match_type"],
-                "file_count": g["count"],
+                "file_count": len(members),
                 "size_bytes": g["size_bytes"],
-                "wasted_bytes": g["wasted_bytes"],
+                "wasted_bytes": sum(m["size_bytes"] for m in members if m["path"] != keep["path"]),
                 "min_distance": g.get("min_distance"),
                 "max_distance": g.get("max_distance"),
                 "cross_drive": g["cross_drive"],
                 "recommended_keep": keep["path"],
                 "recommended_remove": remove,
-                "all_paths": g["paths"],
+                "all_paths": paths,
             }
         )
     rows.sort(key=lambda r: r["wasted_bytes"], reverse=True)
