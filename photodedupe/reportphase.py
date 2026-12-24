@@ -119,50 +119,67 @@ def build_report(conn) -> list[dict]:
     """Combine exact + near duplicate groups into the sorted review report."""
     exact_groups = hashphase.duplicate_groups(conn, exact=True)
     near_groups = phashphase.find_near_duplicates(conn)
-    groups = exact_groups + near_groups
 
     all_paths: set[str] = set()
-    for g in groups:
+    for g in exact_groups + near_groups:
         all_paths.update(g["paths"])
     lookup = _file_lookup(conn, all_paths)
 
-    # Every byte-identical copy is also a pHash distance-0 match, so near
-    # groups overlap the exact groups. Collapse each exact copy to the keeper
-    # its exact group picked: a near group then only weighs *different*
-    # images against each other, and can never advise removing the file an
-    # exact row says to keep. Near groups that collapse to a single image are
-    # just exact duplicates seen twice, and are dropped.
-    canonical: dict[str, str] = {}
-    for g in exact_groups:
-        members = [lookup[p] for p in g["paths"] if p in lookup]
-        if len(members) >= 2:
-            keeper = _pick_keep(members)["path"]
-            canonical.update((m["path"], keeper) for m in members)
-
-    rows = []
-    for g in groups:
-        paths = g["paths"]
-        if g["match_type"] == "near":
-            paths = sorted({canonical.get(p, p) for p in paths})
+    def make_row(g: dict, paths: list[str]) -> dict | None:
         members = [lookup[p] for p in paths if p in lookup]
         if len(members) < 2:
-            continue  # exact duplicates only, or a file vanished from `files` since grouping
+            return None  # exact duplicates only, or a file vanished from `files` since grouping
         keep = _pick_keep(members)
         remove = [m["path"] for m in members if m["path"] != keep["path"]]
-        rows.append(
-            {
-                "match_type": g["match_type"],
-                "file_count": len(members),
-                "size_bytes": g["size_bytes"],
-                "wasted_bytes": sum(m["size_bytes"] for m in members if m["path"] != keep["path"]),
-                "min_distance": g.get("min_distance"),
-                "max_distance": g.get("max_distance"),
-                "cross_drive": g["cross_drive"],
-                "recommended_keep": keep["path"],
-                "recommended_remove": remove,
-                "all_paths": paths,
-            }
-        )
+        return {
+            "match_type": g["match_type"],
+            "file_count": len(members),
+            "size_bytes": g["size_bytes"],
+            "wasted_bytes": sum(lookup[p]["size_bytes"] for p in remove),
+            "min_distance": g.get("min_distance"),
+            "max_distance": g.get("max_distance"),
+            "cross_drive": g["cross_drive"],
+            "recommended_keep": keep["path"],
+            "recommended_remove": remove,
+            "all_paths": [m["path"] for m in members],
+        }
+
+    # Every byte-identical copy is also a pHash distance-0 match, so near
+    # groups overlap the exact groups. Each file must land in exactly one row,
+    # or rows contradict each other (one keeps what another removes) and
+    # following all of them can remove every copy of a photo.
+    #
+    # 1. Exact rows settle byte-identical copies and pick a keeper.
+    # 2. Near groups see each exact set as its keeper only, so they weigh
+    #    *different* images. A near group that collapses to one image was
+    #    just an exact set seen twice, and is dropped.
+    # 3. If a near row removes an exact keeper (a better, different version
+    #    exists), that exact set's copies move into the near row and the exact
+    #    row goes away.
+    exact_rows: dict[str, dict] = {}  # keeper path -> exact row
+    canonical: dict[str, str] = {}
+    for g in exact_groups:
+        row = make_row(g, g["paths"])
+        if row:
+            exact_rows[row["recommended_keep"]] = row
+            canonical.update((p, row["recommended_keep"]) for p in row["all_paths"])
+
+    near_rows = []
+    for g in near_groups:
+        row = make_row(g, sorted({canonical.get(p, p) for p in g["paths"]}))
+        if not row:
+            continue
+        for p in list(row["recommended_remove"]):
+            absorbed = exact_rows.pop(p, None)
+            if absorbed:
+                row["recommended_remove"] += absorbed["recommended_remove"]
+                row["all_paths"] += absorbed["recommended_remove"]
+                row["wasted_bytes"] += absorbed["wasted_bytes"]
+                row["file_count"] += len(absorbed["recommended_remove"])
+                row["cross_drive"] = row["cross_drive"] or absorbed["cross_drive"]
+        near_rows.append(row)
+
+    rows = list(exact_rows.values()) + near_rows
     rows.sort(key=lambda r: r["wasted_bytes"], reverse=True)
     return rows
 
