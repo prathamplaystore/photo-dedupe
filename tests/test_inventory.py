@@ -49,10 +49,7 @@ def test_records_label_ext_size_status(tree, tmp_path):
     conn = open_db(tmp_path / "db.sqlite")
     inventory.run(conn, [("drive_a", tree)], show_progress=False)
 
-    row = next(
-        dict(r)
-        for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'")
-    )
+    row = next(dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'"))
     assert row["drive_label"] == "drive_a"
     assert row["ext"] == ".jpg"
     assert row["size_bytes"] == 1
@@ -63,9 +60,7 @@ def test_records_label_ext_size_status(tree, tmp_path):
 def test_uppercase_ext_normalized(tree, tmp_path):
     conn = open_db(tmp_path / "db.sqlite")
     inventory.run(conn, [("drive_a", tree)], show_progress=False)
-    row = next(
-        dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%b.JPEG'")
-    )
+    row = next(dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%b.JPEG'"))
     assert row["ext"] == ".jpeg"  # lowercased
 
 
@@ -85,15 +80,11 @@ def test_unchanged_file_keeps_completed_work(tree, tmp_path):
     conn = open_db(tmp_path / "db.sqlite")
     inventory.run(conn, [("drive_a", tree)], show_progress=False)
     # simulate a later phase having processed a.jpg
-    conn.execute(
-        "UPDATE files SET status='hashed', full_hash='deadbeef' WHERE path LIKE '%a.jpg'"
-    )
+    conn.execute("UPDATE files SET status='hashed', full_hash='deadbeef' WHERE path LIKE '%a.jpg'")
     conn.commit()
 
     inventory.run(conn, [("drive_a", tree)], show_progress=False)
-    row = next(
-        dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'")
-    )
+    row = next(dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'"))
     # unchanged on disk => derived work preserved
     assert row["status"] == "hashed"
     assert row["full_hash"] == "deadbeef"
@@ -112,9 +103,7 @@ def test_changed_file_is_reflagged(tree, tmp_path):
     (tree / "a.jpg").write_bytes(b"xxxxxxxxxx")
     inventory.run(conn, [("drive_a", tree)], show_progress=False)
 
-    row = next(
-        dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'")
-    )
+    row = next(dict(r) for r in conn.execute("SELECT * FROM files WHERE path LIKE '%a.jpg'"))
     assert row["size_bytes"] == 10
     assert row["status"] == "scanned"  # re-flagged
     assert row["full_hash"] is None  # derived work cleared
@@ -123,9 +112,7 @@ def test_changed_file_is_reflagged(tree, tmp_path):
 
 def test_missing_drive_is_skipped(tmp_path):
     conn = open_db(tmp_path / "db.sqlite")
-    stats = inventory.run(
-        conn, [("ghost", tmp_path / "does_not_exist")], show_progress=False
-    )
+    stats = inventory.run(conn, [("ghost", tmp_path / "does_not_exist")], show_progress=False)
     assert stats.seen == 0
 
 
@@ -133,9 +120,7 @@ def test_multiple_drives_labelled(tree, tmp_path):
     other = tmp_path / "driveB"
     _write(other / "x.png")
     conn = open_db(tmp_path / "db.sqlite")
-    stats = inventory.run(
-        conn, [("drive_a", tree), ("drive_b", other)], show_progress=False
-    )
+    stats = inventory.run(conn, [("drive_a", tree), ("drive_b", other)], show_progress=False)
     assert stats.per_drive == {"drive_a": 4, "drive_b": 1}
     labels = {r["drive_label"] for r in conn.execute("SELECT drive_label FROM files")}
     assert labels == {"drive_a", "drive_b"}

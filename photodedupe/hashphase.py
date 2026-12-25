@@ -18,10 +18,10 @@ with ``full_hash IS NULL``, so an interrupted run continues where it stopped.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import islice
-from typing import Callable, Iterable, Iterator
 
 from tqdm import tqdm
 

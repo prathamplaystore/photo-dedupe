@@ -14,10 +14,10 @@ stopped rather than re-processing already-done files.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import islice
-from typing import Callable, Iterable, Iterator
 
 from tqdm import tqdm
 
@@ -66,10 +66,7 @@ def _parallel(
 def _pending_rows(conn, *, images: bool) -> list:
     placeholders = ",".join("?" * len(IMAGE_EXTENSIONS))
     op = "IN" if images else "NOT IN"
-    sql = (
-        f"SELECT id, path FROM files "
-        f"WHERE status NOT IN (?, ?) AND ext {op} ({placeholders})"
-    )
+    sql = f"SELECT id, path FROM files WHERE status NOT IN (?, ?) AND ext {op} ({placeholders})"
     return conn.execute(sql, (*_DONE_STATUSES, *IMAGE_EXTENSIONS)).fetchall()
 
 
@@ -83,7 +80,9 @@ def _run_image_pass(conn, rows: list, workers: int, show_progress: bool) -> int:
     bar = tqdm(total=len(rows), desc="metadata (images)", unit="file", disable=not show_progress)
     for id_, meta in _parallel([(r["id"], r["path"]) for r in rows], fn, workers):
         bar.update(1)
-        batch.append((meta["exif_datetime"], meta["exif_camera"], meta["exif_gps"], STATUS_EXIF_DONE, id_))
+        batch.append(
+            (meta["exif_datetime"], meta["exif_camera"], meta["exif_gps"], STATUS_EXIF_DONE, id_)
+        )
         written += 1
         if len(batch) >= BATCH_SIZE:
             conn.executemany(_IMAGE_UPDATE_SQL, batch)

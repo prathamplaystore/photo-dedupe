@@ -21,6 +21,7 @@ dependencies = [
 media = []   # kept so older `pip install ".[media]"` commands still work
 dev = [
     "pytest>=8.0",
+    "ruff>=0.17",
 ]
 
 [project.scripts]
@@ -31,3 +32,11 @@ include = ["photodedupe*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+# Broad excepts are deliberate: long runs must log and carry on, never crash.
+ignore = ["BLE001", "S110", "PLW1510"]

@@ -19,6 +19,7 @@ def _write(path, data: bytes):
 
 # --- primitives ---------------------------------------------------------------
 
+
 def test_quick_hash_identical_and_different(tmp_path):
     a = _write(tmp_path / "a.jpg", b"hello world")
     b = _write(tmp_path / "b.jpg", b"hello world")
@@ -43,6 +44,7 @@ def test_full_hash_matches_hashlib(tmp_path):
 
 
 # --- pipeline -----------------------------------------------------------------
+
 
 @pytest.fixture
 def dupe_db(tmp_path):

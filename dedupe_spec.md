@@ -100,9 +100,10 @@ For images only, once `phash` is populated for a file, compare against
 other files with `phash` set:
 ```python
 import imagehash
+
 hash1 = imagehash.hex_to_hash(row1.phash)
 hash2 = imagehash.hex_to_hash(row2.phash)
-distance = hash1 - hash2   # Hamming distance
+distance = hash1 - hash2  # Hamming distance
 ```
 - **Distance 0**: visually identical (but different bytes — e.g. one is a
   WhatsApp-recompressed copy of the other)

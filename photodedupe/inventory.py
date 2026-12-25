@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Iterator
 
 from tqdm import tqdm
 
@@ -75,7 +75,7 @@ class InventoryStats:
 
 
 def iter_media_files(
-    root: str | Path, stats: "InventoryStats | None" = None
+    root: str | Path, stats: InventoryStats | None = None
 ) -> Iterator[tuple[str, int, float, str]]:
     """Yield ``(path, size_bytes, mtime, ext)`` for media files under *root*.
 

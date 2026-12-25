@@ -26,12 +26,22 @@ import shutil
 import sqlite3
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-parser.add_argument("--db", default="dedupe.sqlite", help="photodedupe database (default: dedupe.sqlite)")
+parser.add_argument(
+    "--db", default="dedupe.sqlite", help="photodedupe database (default: dedupe.sqlite)"
+)
 parser.add_argument("--source-label", required=True, help="drive label to back up (e.g. drive_b)")
-parser.add_argument("--reference-label", required=True, help="drive label that counts as already safe (e.g. drive_a)")
+parser.add_argument(
+    "--reference-label",
+    required=True,
+    help="drive label that counts as already safe (e.g. drive_a)",
+)
 parser.add_argument("--source-root", required=True, help="root path of the source drive as scanned")
 parser.add_argument("--backup-root", required=True, help="folder to copy unique files into")
-parser.add_argument("--manifest", default="backup_manifest.csv", help="CSV log of every copy (default: backup_manifest.csv)")
+parser.add_argument(
+    "--manifest",
+    default="backup_manifest.csv",
+    help="CSV log of every copy (default: backup_manifest.csv)",
+)
 args = parser.parse_args()
 
 conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
@@ -98,7 +108,9 @@ for row in to_copy:
         print(f"WARNING: path not under --source-root, skipping: {src}")
         errors += 1
         continue
-    rel = os.path.relpath(os.path.abspath(src), os.path.abspath(args.source_root))  # keeps the original casing
+    rel = os.path.relpath(
+        os.path.abspath(src), os.path.abspath(args.source_root)
+    )  # keeps the original casing
     dest = os.path.join(args.backup_root, rel)
     if os.path.exists(dest):
         skipped_exists += 1

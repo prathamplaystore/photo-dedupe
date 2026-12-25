@@ -54,7 +54,10 @@ def test_report_lists_exact_copies_once_and_near_copy_against_the_keeper(overlap
 
     near = by_type["near"]
     assert near["file_count"] == 2
-    assert {_name(p) for p in near["all_paths"]} == {_name(exact["recommended_keep"]), "IMG-WA0001.jpg"}
+    assert {_name(p) for p in near["all_paths"]} == {
+        _name(exact["recommended_keep"]),
+        "IMG-WA0001.jpg",
+    }
     assert [_name(p) for p in near["recommended_remove"]] == ["IMG-WA0001.jpg"]
     assert near["wasted_bytes"] == os.path.getsize(near["recommended_remove"][0])
 

@@ -88,7 +88,7 @@ def _pick_keep(members: list[dict]) -> dict:
             m["path"],  # final tie-break, so the same files always give the same keeper
         )
 
-    return sorted(members, key=sort_key)[0]
+    return min(members, key=sort_key)
 
 
 def _file_lookup(conn, paths: set[str]) -> dict[str, dict]:

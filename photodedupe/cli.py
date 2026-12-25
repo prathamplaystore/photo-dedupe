@@ -17,9 +17,8 @@ Mirrors the CLI shape from the spec::
 from __future__ import annotations
 
 import argparse
-import sys
-
 import csv
+import sys
 
 from . import __version__, hashphase, inventory, metadataphase, phashphase, reportphase
 from .db import open_db
@@ -59,9 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--label-b", default="drive_b", help="label stored for drive B (default: drive_b)"
     )
-    scan.add_argument(
-        "--no-progress", action="store_true", help="disable the tqdm progress bar"
-    )
+    scan.add_argument("--no-progress", action="store_true", help="disable the tqdm progress bar")
     scan.set_defaults(func=cmd_scan)
 
     # --- hash (Phase 2: exact-duplicate detection) ---
@@ -83,9 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CSV",
         help="write the duplicate groups to this CSV file",
     )
-    h.add_argument(
-        "--no-progress", action="store_true", help="disable the tqdm progress bar"
-    )
+    h.add_argument("--no-progress", action="store_true", help="disable the tqdm progress bar")
     h.set_defaults(func=cmd_hash)
 
     # --- metadata (Phase 3: EXIF / ffprobe) ---
@@ -129,9 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     rp.set_defaults(func=cmd_report)
 
     # --- later phases: registered but not yet implemented ---
-    for name, helptext in (
-        ("apply", "Phase 7: move flagged duplicates to quarantine (manual)"),
-    ):
+    for name, helptext in (("apply", "Phase 7: move flagged duplicates to quarantine (manual)"),):
         ph = sub.add_parser(name, help=f"{helptext} (not yet implemented)")
         _add_db_arg(ph)
         ph.set_defaults(func=_not_implemented, _name=name)
@@ -180,8 +173,18 @@ def _write_groups_csv(groups: list[dict], out_path: str) -> None:
     with open(out_path, "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(
-            ["group", "match_type", "count", "size_bytes", "wasted_bytes",
-             "min_distance", "max_distance", "cross_drive", "drives", "paths"]
+            [
+                "group",
+                "match_type",
+                "count",
+                "size_bytes",
+                "wasted_bytes",
+                "min_distance",
+                "max_distance",
+                "cross_drive",
+                "drives",
+                "paths",
+            ]
         )
         for i, g in enumerate(groups, 1):
             w.writerow(

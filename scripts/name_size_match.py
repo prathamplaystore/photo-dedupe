@@ -9,13 +9,17 @@ Example::
 """
 
 import argparse
-import sqlite3
-import ntpath
 import csv
+import ntpath
+import sqlite3
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-parser.add_argument("--db", default="dedupe.sqlite", help="photodedupe database (default: dedupe.sqlite)")
-parser.add_argument("--out", default="name_size_matches.csv", help="CSV to write (default: name_size_matches.csv)")
+parser.add_argument(
+    "--db", default="dedupe.sqlite", help="photodedupe database (default: dedupe.sqlite)"
+)
+parser.add_argument(
+    "--out", default="name_size_matches.csv", help="CSV to write (default: name_size_matches.csv)"
+)
 args = parser.parse_args()
 DB = args.db
 OUT = args.out
@@ -25,9 +29,7 @@ conn = sqlite3.connect(uri, uri=True)
 cur = conn.cursor()
 
 groups = {}  # (lower_name, size) -> dict
-for path, size, drive in cur.execute(
-    "SELECT path, size_bytes, drive_label FROM files"
-):
+for path, size, drive in cur.execute("SELECT path, size_bytes, drive_label FROM files"):
     if path is None or size is None:
         continue
     fname = ntpath.basename(path)
@@ -50,15 +52,17 @@ for g in groups.values():
     wasted = (count - 1) * g["size"]
     drives = sorted(g["drives"])
     cross = len(drives) > 1
-    rows.append({
-        "filename": g["filename"],
-        "size_bytes": g["size"],
-        "count": count,
-        "wasted_bytes": wasted,
-        "cross_drive": cross,
-        "drives": "; ".join(drives),
-        "paths": " | ".join(g["paths"]),
-    })
+    rows.append(
+        {
+            "filename": g["filename"],
+            "size_bytes": g["size"],
+            "count": count,
+            "wasted_bytes": wasted,
+            "cross_drive": cross,
+            "drives": "; ".join(drives),
+            "paths": " | ".join(g["paths"]),
+        }
+    )
 
 rows.sort(key=lambda r: r["wasted_bytes"], reverse=True)
 
@@ -80,5 +84,7 @@ print(f"Total wasted_bytes: {total_wasted} ({total_wasted / (1024**3):.2f} GB)")
 print()
 print("First 10 data rows:")
 for r in rows[:10]:
-    print(f"  {r['filename']} | size={r['size_bytes']} | count={r['count']} | "
-          f"wasted={r['wasted_bytes']} | cross={r['cross_drive']} | drives={r['drives']}")
+    print(
+        f"  {r['filename']} | size={r['size_bytes']} | count={r['count']} | "
+        f"wasted={r['wasted_bytes']} | cross={r['cross_drive']} | drives={r['drives']}"
+    )
