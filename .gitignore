@@ -25,3 +25,6 @@ _duplicates_review/
 # local working notes
 # CLAUDE.md is shared (committed); only the handoff notes stay local
 SESSION_HANDOFF.md
+
+# local to-do list (can name people or private plans)
+TODOS.md
