@@ -23,5 +23,5 @@ report.html
 _duplicates_review/
 
 # local working notes
-CLAUDE.md
+# CLAUDE.md is shared (committed); only the handoff notes stay local
 SESSION_HANDOFF.md
