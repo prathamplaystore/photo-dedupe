@@ -43,4 +43,5 @@ It never deletes or moves anything. Public repo, MIT. `dedupe_spec.md` is the de
 - This repo is public: no real paths, names or emails in code, tests or docs.
 - Commit as `prathamplaystore <270572423+prathamplaystore@users.noreply.github.com>`.
 
-Add to this list whenever Claude gets something wrong in this repo.
+Whenever the user corrects you, or you find you got something wrong, add one line here
+straight away (no need to ask) and tell the user you added it.
