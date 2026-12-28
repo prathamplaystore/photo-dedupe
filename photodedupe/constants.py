@@ -31,8 +31,6 @@ IMAGE_EXTENSIONS: frozenset[str] = frozenset(
     {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif", ".bmp", ".tiff"}
 )
 
-VIDEO_EXTENSIONS: frozenset[str] = MEDIA_EXTENSIONS - IMAGE_EXTENSIONS
-
 # Status progression for a row in ``files`` (spec: scanned -> hashed ->
 # exif_done -> phash_done). Ordered so phases can query "not yet at status X".
 STATUS_SCANNED = "scanned"
