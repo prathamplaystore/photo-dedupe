@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>photodedupe — Local Photo Duplicate Review</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-wrap">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="header-left">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="2" y="4.5" width="9.5" height="9.5" rx="1.5" stroke="#2563EB" stroke-width="1.6" fill="#EFF6FF"/>
+                <rect x="6.5" y="2.5" width="9.5" height="9.5" rx="1.5" stroke="#0F172A" stroke-width="1.6" fill="#FFFFFF"/>
+                <path d="M8.5 9.5L10.7 7.3L12.7 9.1L14 7.9" stroke="#2563EB" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span class="brand-name">photodedupe</span>
+            <span class="brand-pill">100% offline · Read-only scan</span>
+          </div>
+        </div>
+
+        <nav class="stepper" aria-label="Cleanup steps">
+          <button type="button" class="step-btn active" data-step="1">
+            <span class="step-num">1</span> Pick folders
+          </button>
+          <span class="step-arrow" aria-hidden="true">›</span>
+          <button type="button" class="step-btn" data-step="2">
+            <span class="step-num">2</span> Scan
+          </button>
+          <span class="step-arrow" aria-hidden="true">›</span>
+          <button type="button" class="step-btn" data-step="3">
+            <span class="step-num">3</span> Review
+          </button>
+          <span class="step-arrow" aria-hidden="true">›</span>
+          <button type="button" class="step-btn" data-step="4">
+            <span class="step-num">4</span> Quarantine
+          </button>
+        </nav>
+
+        <div class="header-right">
+          <button type="button" class="btn btn-ghost btn-sm" id="open-settings-btn" aria-haspopup="dialog">Settings</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="quit-app-btn">Quit</button>
+        </div>
+      </header>
+
+      <div class="global-banner hidden" id="global-banner" role="status"></div>
+
+      <!-- STEP 1: PICK FOLDERS -->
+      <section class="screen active" id="screen-1" aria-label="Step 1: Pick folders">
+        <div class="screen-intro">
+          <h1>Pick the folders you want to check</h1>
+          <p>Start with one folder, or compare your computer against an external drive. Nothing moves until you review and approve the plan.</p>
+        </div>
+
+        <div class="mode-switch" role="radiogroup" aria-label="Folder scan mode">
+          <button type="button" class="mode-card" id="mode-one" role="radio" aria-checked="false">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <div>
+              <div class="mode-title">1 folder</div>
+              <div class="mode-desc">Find duplicate photos inside a single folder and its subfolders.</div>
+            </div>
+          </button>
+          <button type="button" class="mode-card active" id="mode-two" role="radio" aria-checked="true">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <div>
+              <div class="mode-title">2 folders or drives</div>
+              <div class="mode-desc">Compare your main library against an external drive or backup folder.</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="folder-grid" id="folder-grid">
+          <div class="folder-card">
+            <div class="folder-card-head">
+              <span class="folder-label">Folder 1 · Main library</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="pick-folder-1">Choose folder…</button>
+            </div>
+            <label class="sr-only" for="folder-1-input">Folder 1 path</label>
+            <input type="text" class="path-input" id="folder-1-input" placeholder="e.g. C:\Users\You\Pictures or /Users/you/Pictures" autocomplete="off" />
+            <div class="folder-card-foot">Includes subfolders · Read-only</div>
+          </div>
+
+          <div class="folder-card" id="folder-2-card">
+            <div class="folder-card-head">
+              <span class="folder-label">Folder 2 · Backup or external drive</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="pick-folder-2">Choose folder…</button>
+            </div>
+            <label class="sr-only" for="folder-2-input">Folder 2 path</label>
+            <input type="text" class="path-input" id="folder-2-input" placeholder="e.g. F:\Backup or /Volumes/Backup" autocomplete="off" />
+            <div class="folder-card-foot">External drive or second folder · Read-only</div>
+          </div>
+        </div>
+
+        <div class="inline-error hidden" id="step1-error" role="alert"></div>
+
+        <div class="reassure-strip">
+          <div class="reassure-note">
+            <span class="shield-badge" aria-hidden="true">✓</span>
+            <div>
+              <strong>Read-only — your photos will not be changed.</strong>
+              <div class="muted-sub">Runs 100% locally on your computer. Nothing is uploaded or removed.</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="start-scan-btn">Start read-only scan →</button>
+        </div>
+
+        <div class="resume-row hidden" id="resume-review-row">
+          <span id="resume-review-text">Previous scan found.</span>
+          <button type="button" class="btn-link" id="resume-review-btn">Open previous review</button>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>Mac &amp; Windows · Works 100% offline</span>
+        </div>
+      </section>
+
+      <!-- STEP 2: SCAN PROGRESS -->
+      <section class="screen" id="screen-2" aria-label="Step 2: Scan progress">
+        <div class="screen-intro">
+          <h1 id="scan-heading">Scanning your folders (read-only)</h1>
+          <p id="scan-subheading">You can pause anytime — your progress is saved locally.</p>
+        </div>
+
+        <div class="alert-card hidden" id="drive-error-banner" role="alert">
+          <div class="alert-card-inner">
+            <div>
+              <div class="alert-title">Scan paused safely</div>
+              <div class="alert-body" id="drive-error-text"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="error-resume-btn">Resume scan</button>
+          </div>
+        </div>
+
+        <div class="stage-list" id="scan-stage-list">
+          <div class="stage-row" data-stage="scan">
+            <div class="stage-top">
+              <div class="stage-name"><span class="stage-dot">○</span> 1. Finding photos &amp; videos</div>
+              <div class="stage-status">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+          </div>
+          <div class="stage-row" data-stage="hash">
+            <div class="stage-top">
+              <div class="stage-name"><span class="stage-dot">○</span> 2. Checking exact copies</div>
+              <div class="stage-status">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+          </div>
+          <div class="stage-row" data-stage="metadata">
+            <div class="stage-top">
+              <div class="stage-name"><span class="stage-dot">○</span> 3. Reading photo dates</div>
+              <div class="stage-status">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+          </div>
+          <div class="stage-row" data-stage="phash">
+            <div class="stage-top">
+              <div class="stage-name"><span class="stage-dot">○</span> 4. Spotting smaller &amp; similar copies</div>
+              <div class="stage-status">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="scan-controls">
+          <div class="muted-sub" id="scan-meta-text">Read-only scan — 0 files changed.</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary" id="pause-resume-btn">Pause</button>
+            <button type="button" class="btn btn-primary" id="continue-review-btn" disabled>Continue to Review →</button>
+          </div>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>Read-only — your photos will not be changed</span>
+        </div>
+      </section>
+
+      <!-- STEP 3: REVIEW (FOCUS CARD) -->
+      <section class="screen" id="screen-3" aria-label="Step 3: Review duplicates">
+        <div class="screen-intro">
+          <h1>Review one group at a time</h1>
+          <p>We suggest the best original to <strong>Keep</strong> and mark extras to <strong>Move to quarantine</strong>. Swap or skip any group — nothing moves until Step 4.</p>
+        </div>
+
+        <div class="empty-card hidden" id="review-empty-state">
+          <div class="empty-icon" aria-hidden="true">✓</div>
+          <h2>All clear</h2>
+          <p>No duplicates found in these folders. Your photos were never changed.</p>
+          <button type="button" class="btn btn-primary" id="empty-pick-again-btn">Pick different folders</button>
+        </div>
+
+        <div id="review-main-view">
+          <div class="review-toolbar">
+            <div class="filter-pills" role="tablist" aria-label="Filter duplicate groups">
+              <button type="button" class="filter-pill active" data-filter="all">All (<span id="count-all">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="exact">Exact copies (<span id="count-exact">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="similar">Smaller &amp; similar (<span id="count-similar">0</span>)</button>
+            </div>
+
+            <div class="group-nav">
+              <button type="button" class="btn btn-secondary btn-sm" id="prev-group-btn">← Prev</button>
+              <span class="group-counter" id="group-counter">Group 0 of 0</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="next-group-btn">Next →</button>
+            </div>
+          </div>
+
+          <div class="bulk-panel" id="bulk-panel">
+            <div class="bulk-row" id="bulk-exact-row">
+              <span id="bulk-exact-text"><strong>0 exact copies</strong> found.</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="bulk-exact-btn">Approve all exact copies</button>
+            </div>
+            <div class="bulk-row" id="bulk-similar-row">
+              <span id="bulk-similar-text"><strong>0 smaller &amp; similar copies</strong> found — pick one to bulk-approve:</span>
+              <div class="bulk-actions-pair" role="group" aria-label="Bulk approve smaller and similar copies">
+                <button type="button" class="btn btn-secondary btn-sm" id="bulk-keep-originals-btn" data-similar-action="keep_original">Keep all originals · Recommended</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="bulk-keep-smaller-btn" data-similar-action="keep_smaller">Keep all smaller / compressed copies</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-card hidden" id="filter-empty-note">
+            <p>No groups match this filter. Try switching to All.</p>
+          </div>
+
+          <div class="focus-stage" id="focus-stage">
+            <div class="focus-header">
+              <div class="focus-title-wrap">
+                <h2 class="focus-title" id="group-title">Loading group…</h2>
+                <span class="match-tag" id="group-match-tag"></span>
+                <span class="decision-tag hidden" id="group-decision-tag"></span>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="approve-group-btn">Approve group</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="skip-group-btn">Skip group</button>
+              </div>
+            </div>
+
+            <div class="compare-grid" id="compare-grid"></div>
+
+            <div class="focus-footer">
+              <div class="why-note" id="group-why-note"></div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="footer-prev-btn">← Previous</button>
+                <button type="button" class="btn btn-primary btn-sm" id="footer-next-btn">Approve &amp; next →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <span>Use ← and → keys to step through groups · Click "Keep this instead" on any photo to swap</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: QUARANTINE & UNDO -->
+      <section class="screen" id="screen-4" aria-label="Step 4: Quarantine and Undo">
+        <div id="quarantine-plan-view">
+          <div class="screen-intro">
+            <h1>Review your quarantine plan</h1>
+            <p>Approved copies move safely into <span class="mono">_duplicates_review</span> on the same drive. You can inspect them later or undo in one click.</p>
+          </div>
+
+          <div class="summary-grid">
+            <div class="stat-card">
+              <div class="stat-label">Copies to move</div>
+              <div class="stat-value" id="plan-copies-count">0 copies</div>
+              <div class="stat-sub" id="plan-skipped-note">0 groups skipped</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Space to free</div>
+              <div class="stat-value" id="plan-space-freed">0 B</div>
+              <div class="stat-sub">Original kept in every group</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Quarantine folder</div>
+              <div class="stat-value stat-mono">_duplicates_review</div>
+              <div class="stat-sub" id="plan-dest-path">On each source drive</div>
+            </div>
+          </div>
+
+          <div class="pref-confirm-box hidden" id="quarantine-pref-confirm">
+            <div class="pref-confirm-head">Confirm choice for smaller &amp; similar photos before moving</div>
+            <div class="pref-confirm-sub">
+              Pick which version stays in your folders. Changing this asks for a quick double-check before anything moves:
+            </div>
+            <div class="pref-choice-grid" role="group" aria-label="Confirm keep preference before quarantine">
+              <button type="button" class="mode-card" id="confirm-keep-original" data-quarantine-action="keep_original">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep all originals · Recommended</div>
+                  <div class="mode-desc">Keeps larger original photos with camera dates; moves smaller/compressed copies to quarantine.</div>
+                </div>
+              </button>
+              <button type="button" class="mode-card" id="confirm-keep-smaller" data-quarantine-action="keep_smaller">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep all smaller / compressed copies</div>
+                  <div class="mode-desc">Keeps smaller copies to free more space; moves larger originals to quarantine (reversible with Undo).</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="safety-box">
+            <span class="shield-badge" aria-hidden="true">✓</span>
+            <div>
+              <div class="safety-title">Every group keeps at least one copy. Nothing is deleted.</div>
+              <div class="muted-sub">
+                Files move into <span class="mono">_duplicates_review</span> with original folder paths preserved and logged so Undo can put every file back.
+              </div>
+            </div>
+          </div>
+
+          <table class="plan-table" aria-label="Quarantine breakdown">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Groups</th>
+                <th>Action</th>
+                <th>Space</th>
+              </tr>
+            </thead>
+            <tbody id="plan-table-body"></tbody>
+          </table>
+
+          <div class="inline-error hidden" id="step4-error" role="alert"></div>
+
+          <div class="step4-actions">
+            <button type="button" class="btn btn-secondary" id="back-to-review-btn">← Back to review</button>
+            <button type="button" class="btn btn-primary" id="move-to-quarantine-btn" disabled>Move to quarantine</button>
+          </div>
+        </div>
+
+        <div id="quarantine-done-view" class="hidden">
+          <div class="confirm-box">
+            <div class="confirm-icon confirm-ok" aria-hidden="true">✓</div>
+            <h2>Copies safely moved to quarantine</h2>
+            <p id="confirm-message"></p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="open-quarantine-btn">Open quarantine folder</button>
+              <button type="button" class="btn btn-secondary" id="undo-move-btn">Undo last move</button>
+            </div>
+            <div class="toast-note hidden" id="quarantine-toast"></div>
+          </div>
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <button type="button" class="btn-link" id="start-new-scan-btn">Start another read-only scan</button>
+          </div>
+        </div>
+
+        <div id="quarantine-undone-view" class="hidden">
+          <div class="confirm-box">
+            <div class="confirm-icon" aria-hidden="true">↺</div>
+            <h2>Undo complete — your files are back</h2>
+            <p id="undo-message"></p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="after-undo-review-btn">Back to review</button>
+              <button type="button" class="btn btn-secondary" id="after-undo-plan-btn">View quarantine plan</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Sticky Bottom Bar for Step 3 -->
+  <div class="sticky-bar hidden" id="sticky-bar" role="region" aria-label="Review summary bar">
+    <div class="sticky-inner">
+      <div class="sticky-summary">
+        <span class="sticky-stat" id="sticky-count">0 copies approved to quarantine</span>
+        <span class="sticky-sub" id="sticky-space">0 B to free · Nothing deleted</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="go-quarantine-plan-btn" disabled>Review quarantine plan →</button>
+    </div>
+  </div>
+
+  <!-- Double-Confirmation Modal for Smaller & Similar Choice -->
+  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-box">
+      <h3 id="confirm-modal-title">Confirm before approving smaller &amp; similar copies</h3>
+      <p class="modal-sub">
+        Please double-check what stays in your folders and what moves to <span class="mono">_duplicates_review</span>. Nothing is deleted and you can Undo anytime.
+      </p>
+      <div class="modal-split">
+        <div class="modal-card keep-box">
+          <div class="modal-card-label">✓ Kept in your folders</div>
+          <div id="modal-kept-text"></div>
+        </div>
+        <div class="modal-card quarantine-box">
+          <div class="modal-card-label">→ Moved to quarantine</div>
+          <div id="modal-quarantined-text"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="modal-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="modal-confirm-btn">Confirm choice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tucked-away Advanced Settings Drawer -->
+  <div class="modal-backdrop hidden" id="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="drawer-box">
+      <div class="drawer-head">
+        <div>
+          <h3 id="settings-title">Settings</h3>
+          <p class="drawer-sub">Optional controls for photo matching and drive speed. Good defaults are already set.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-settings-btn" aria-label="Close settings">Close</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="setting-group">
+          <div class="setting-title">Photo similarity</div>
+          <div class="setting-desc">Lower avoids grouping burst shots together; higher catches heavier crops and WhatsApp edits. Re-groups right away without re-scanning.</div>
+          <div class="seg-group" role="radiogroup" aria-label="Photo similarity sensitivity">
+            <button type="button" class="seg-btn" data-setting-distance="4">Strict (4)</button>
+            <button type="button" class="seg-btn active" data-setting-distance="7">Balanced (7) · Default</button>
+            <button type="button" class="seg-btn" data-setting-distance="10">Loose (10)</button>
+          </div>
+          <div class="setting-footnote">How it works: sets the perceptual hash Hamming distance cutoff (0 = visually identical, higher = more lenient).</div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Drive speed</div>
+          <div class="setting-desc">Lower keeps external USB hard drives quiet and responsive; higher finishes faster on internal SSDs.</div>
+          <div class="seg-group" role="radiogroup" aria-label="Drive speed workers">
+            <button type="button" class="seg-btn" data-setting-workers="4">Gentle for USB (4)</button>
+            <button type="button" class="seg-btn active" data-setting-workers="8">Balanced (8) · Default</button>
+            <button type="button" class="seg-btn" data-setting-workers="16">Fast for SSD (16)</button>
+          </div>
+          <div class="setting-footnote">How it works: number of parallel file-reading workers used during scans.</div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Smaller &amp; similar photo matching</div>
+          <div class="setting-desc">Turn off for a faster scan when you only want 100% byte-identical copies.</div>
+          <div class="seg-group" role="radiogroup" aria-label="Near duplicate matching">
+            <button type="button" class="seg-btn active" data-setting-near="true">On · Default</button>
+            <button type="button" class="seg-btn" data-setting-near="false">Exact copies only</button>
+          </div>
+        </div>
+
+        <div class="setting-group setting-readonly">
+          <div class="setting-title">How originals are chosen (built-in order)</div>
+          <ol class="keep-order-list">
+            <li>Copy with camera date &amp; details (EXIF metadata)</li>
+            <li>Larger, higher-quality file</li>
+            <li>Copy not inside WhatsApp, Telegram, Downloads, Cache, or thumbnails</li>
+            <li>Copy filed in a named album folder instead of Camera Roll / DCIM / Screenshots</li>
+            <li>Earlier file date</li>
+          </ol>
+        </div>
+
+        <div class="inline-error hidden" id="settings-error" role="alert"></div>
+      </div>
+
+      <div class="drawer-foot">
+        <span class="muted-sub" id="settings-status-note"></span>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="cancel-settings-btn">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="save-settings-btn">Save settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

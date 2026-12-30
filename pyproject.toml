@@ -29,6 +29,9 @@ photodedupe = "photodedupe.cli:main"
 [tool.setuptools.packages.find]
 include = ["photodedupe*"]
 
+[tool.setuptools.package-data]
+photodedupe = ["ui_assets/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

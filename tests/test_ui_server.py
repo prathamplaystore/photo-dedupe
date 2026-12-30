@@ -628,3 +628,62 @@ def test_pick_folder_shutdown_and_cli_ui_subcommand(
 
     pick_args = parser.parse_args(["ui", "--pick-folder"])
     assert pick_args.pick_folder is True
+
+
+def test_ui_assets_served_offline_and_match_voice_rules(tmp_path: Path) -> None:
+    db_path = tmp_path / "dedupe.sqlite"
+    assets_root = ui_server.assets_dir()
+    assert (assets_root / "index.html").is_file()
+    assert (assets_root / "styles.css").is_file()
+    assert (assets_root / "app.js").is_file()
+
+    # Zero external URLs anywhere in UI assets (100% offline).
+    for asset_name in ("index.html", "styles.css", "app.js"):
+        content = (assets_root / asset_name).read_text(encoding="utf-8")
+        assert "http://" not in content.lower(), f"external http:// URL in {asset_name}"
+        assert "https://" not in content.lower(), f"external https:// URL in {asset_name}"
+
+    # Main 4-step wizard outside #settings-drawer has zero banned technical jargon.
+    html = (assets_root / "index.html").read_text(encoding="utf-8")
+    main_wizard_html = html.split('id="settings-drawer"')[0]
+    for banned in ("SHA-256", "pHash", "Hamming", "SQLite", "EXIF"):
+        assert banned not in main_wizard_html, f"banned jargon {banned!r} in main wizard"
+
+    assert "Near-duplicate matching covers photos; videos are matched byte-for-byte." in html
+    assert "Keep all originals" in html
+    assert "Keep all smaller / compressed copies" in html
+    assert 'id="confirm-modal"' in html
+    assert 'id="settings-drawer"' in html
+    # Technical Hamming explanation lives only inside the tucked-away Settings drawer.
+    settings_html = html.split('id="settings-drawer"')[1]
+    assert "Hamming distance" in settings_html
+
+    # Verify HTTP serving of index + CSS + JS with meta token injection.
+    with ui_server.create_server(db_path) as handle:
+        status, headers, raw = _request(handle.port, "GET", f"/?token={handle.token}")
+        assert status == 200
+        assert "text/html" in headers.get("content-type", "")
+        text = raw.decode("utf-8")
+        assert f'content="{handle.token}"' in text
+        assert "/assets/styles.css" in text
+        assert "/assets/app.js" in text
+
+        status, headers, css_raw = _request(handle.port, "GET", "/assets/styles.css")
+        assert status == 200
+        assert "text/css" in headers.get("content-type", "")
+        assert "#F3F5F8" in css_raw.decode("utf-8")
+        assert "#111827" in css_raw.decode("utf-8")
+
+        status, headers, js_raw = _request(handle.port, "GET", "/assets/app.js")
+        assert status == 200
+        assert "javascript" in headers.get("content-type", "")
+        assert "X-Session-Token" in js_raw.decode("utf-8")
+
+        # Directory traversal on /assets/ must be rejected.
+        status, _, _ = _request(handle.port, "GET", "/assets/..%2Fcli.py")
+        assert status in (403, 404)
+
+    # Verify pyproject.toml declares ui_assets/* in package-data.
+    pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[tool.setuptools.package-data]" in pyproject
+    assert "ui_assets/*" in pyproject
