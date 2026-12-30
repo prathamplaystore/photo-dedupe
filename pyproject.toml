@@ -35,7 +35,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = [".venv"]
+extend-exclude = [".venv", ".claude", ".agents", "docs"]
 
 [tool.ruff.lint]
 # Broad excepts are deliberate: long runs must log and carry on, never crash.

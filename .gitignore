@@ -3,11 +3,23 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .eggs/
-build/
-dist/
+/build/
+/dist/
 .venv/
 venv/
 .pytest_cache/
+
+# secrets and local agent config
+.env*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+id_rsa*
+*credentials*.json
+.claude/settings.local.json
+docs/sdlc/screens/
 
 # dedupe artifacts -- these hold your file names and folder paths; never commit them
 *.sqlite

@@ -12,7 +12,9 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(.venv/Scripts/photodedupe.exe --help:*)"
+      "Bash(.venv/Scripts/photodedupe.exe --help:*)",
+      "Edit(docs/sdlc/**)",
+      "Edit(TODOS.md)"
     ]
   },
   "hooks": {
