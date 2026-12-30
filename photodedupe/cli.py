@@ -6,12 +6,12 @@ Mirrors the CLI shape from the spec::
     photodedupe hash     --db dedupe.sqlite --workers 6
     photodedupe metadata --db dedupe.sqlite --workers 6
     photodedupe phash    --db dedupe.sqlite --workers 6
-    photodedupe report   --db dedupe.sqlite --out report.csv --html report.html
-    photodedupe apply    --db dedupe.sqlite --report report.csv --quarantine-dir ...
+    photodedupe report   --db dedupe.sqlite --out report.csv
+    photodedupe apply    --db dedupe.sqlite [--exact-only | --report report.csv | --undo [BATCH_ID]]
 
-``scan``, ``hash``, ``metadata``, ``phash``, and ``report`` are implemented;
-``apply`` is registered as a placeholder so the interface is stable and
-``--help`` documents the roadmap.
+Phases 1-6 are read-only against your photo folders. ``apply`` moves only
+explicitly approved duplicates into ``<source_root>/_duplicates_review/`` and
+supports one-command reversal via ``--undo``.
 """
 
 from __future__ import annotations
@@ -20,7 +20,15 @@ import argparse
 import csv
 import sys
 
-from . import __version__, hashphase, inventory, metadataphase, phashphase, reportphase
+from . import (
+    __version__,
+    hashphase,
+    inventory,
+    metadataphase,
+    phashphase,
+    quarantine,
+    reportphase,
+)
 from .db import open_db
 from .logconfig import setup_logging
 
@@ -105,6 +113,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"parallel read workers (default: {phashphase.DEFAULT_WORKERS})",
     )
     ph.add_argument(
+        "--max-distance",
+        type=int,
+        default=None,
+        help="max perceptual-hash Hamming distance for near duplicates (default: DB setting)",
+    )
+    ph.add_argument(
         "--out",
         metavar="CSV",
         help="write the near-duplicate groups to this CSV file",
@@ -116,6 +130,12 @@ def build_parser() -> argparse.ArgumentParser:
     rp = sub.add_parser("report", help="Phase 5+6: write the duplicate-group review report")
     _add_db_arg(rp)
     rp.add_argument(
+        "--max-distance",
+        type=int,
+        default=None,
+        help="max perceptual-hash Hamming distance for near duplicates (default: DB setting)",
+    )
+    rp.add_argument(
         "--out",
         metavar="CSV",
         default="report.csv",
@@ -123,11 +143,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rp.set_defaults(func=cmd_report)
 
-    # --- later phases: registered but not yet implemented ---
-    for name, helptext in (("apply", "Phase 7: move flagged duplicates to quarantine (manual)"),):
-        ph = sub.add_parser(name, help=f"{helptext} (not yet implemented)")
-        _add_db_arg(ph)
-        ph.set_defaults(func=_not_implemented, _name=name)
+    # --- apply (Phase 7: reversible same-drive quarantine & undo) ---
+    ap = sub.add_parser(
+        "apply",
+        help="Phase 7: move approved duplicates to _duplicates_review/ (reversible with --undo)",
+    )
+    _add_db_arg(ap)
+    ap.add_argument(
+        "--exact-only",
+        action="store_true",
+        help="move exact byte-identical duplicates only (leaves near-duplicate groups untouched)",
+    )
+    ap.add_argument(
+        "--report",
+        metavar="CSV",
+        help="move extras listed in a hand-reviewed CSV report",
+    )
+    ap.add_argument(
+        "--undo",
+        nargs="?",
+        type=int,
+        const=-1,
+        default=None,
+        metavar="BATCH_ID",
+        help="restore files from the latest quarantine batch (or a specific BATCH_ID)",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print what would move without touching any files",
+    )
+    ap.set_defaults(func=cmd_apply)
 
     return parser
 
@@ -268,7 +314,7 @@ def cmd_phash(args: argparse.Namespace) -> int:
     conn = open_db(args.db)
     try:
         stats = phashphase.run(conn, workers=args.workers, show_progress=not args.no_progress)
-        groups = phashphase.find_near_duplicates(conn)
+        groups = phashphase.find_near_duplicates(conn, max_distance=args.max_distance)
         summary = phashphase.summarize(groups)
         if args.out:
             _write_groups_csv(groups, args.out)
@@ -292,7 +338,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     log_path = setup_logging(args.db, verbose=args.verbose)
     conn = open_db(args.db)
     try:
-        rows = reportphase.build_report(conn)
+        rows = reportphase.build_report(conn, max_distance=args.max_distance)
         reportphase.save_to_db(conn, rows)
         reportphase.write_csv(rows, args.out)
         summary = reportphase.summarize(rows)
@@ -310,13 +356,111 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
-def _not_implemented(args: argparse.Namespace) -> int:
+def cmd_apply(args: argparse.Namespace) -> int:
+    if args.undo is not None and (args.exact_only or args.report):
+        print(
+            "error: --undo cannot be combined with --exact-only or --report",
+            file=sys.stderr,
+        )
+        return 2
+    if args.exact_only and args.report:
+        print("error: choose either --exact-only or --report, not both", file=sys.stderr)
+        return 2
+
+    log_path = setup_logging(args.db, verbose=args.verbose)
+    conn = open_db(args.db)
+    try:
+        if args.undo is not None:
+            target_batch = None if args.undo == -1 else args.undo
+            try:
+                res = quarantine.undo_batch(conn, batch_id=target_batch)
+            except ValueError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            if res["batch_id"] is None:
+                print("\nNo quarantine batches to undo.")
+                return 0
+            print(f"\nUndo complete for batch #{res['batch_id']}. Log: {log_path}")
+            print(f"  restored:  {res['restored']}")
+            if res["conflicts"]:
+                print(
+                    f"  conflicts: {res['conflicts']} (original path occupied — kept safe in quarantine)"
+                )
+            if res["missing"]:
+                print(f"  missing:   {res['missing']} (no longer in quarantine)")
+            if res["errors"]:
+                print(f"  errors:    {res['errors']} (see log)")
+            return 0
+
+        if args.exact_only:
+            mode = "exact_only"
+        elif args.report:
+            mode = "csv"
+        else:
+            mode = "approved"
+
+        if mode == "approved":
+            plan = quarantine.plan_quarantine(conn, mode="approved")
+            if plan["total_files"] == 0:
+                print(
+                    "\nNo approved duplicate groups found in the database.\n"
+                    "Review and approve groups via 'photodedupe ui', or run with "
+                    "'--exact-only' (exact duplicates only) or '--report report.csv'."
+                )
+                return 0
+
+        try:
+            res = quarantine.apply_quarantine(
+                conn,
+                mode=mode,
+                report_csv=args.report,
+                dry_run=args.dry_run,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    finally:
+        conn.close()
+
+    if args.dry_run:
+        print(f"\nDry run complete. Log: {log_path}")
+        print(f"  would move:    {res['would_move']} file(s)")
+        print(f"  space to free: {_fmt_bytes(res['total_bytes'])}")
+        if res["skipped"]:
+            print(f"  skipped:       {res['skipped']} file(s)")
+        if res["quarantine_roots"]:
+            print("  quarantine folder(s):")
+            for root in res["quarantine_roots"]:
+                print(f"    {root}")
+        for d in res["details"]:
+            if d["status"] == "would_move":
+                print(f"  [would move] {d['source_path']} -> {d['dest_path']}")
+        print("\nDry run -- no files were moved.")
+        return 0
+
+    if res["moved"] == 0:
+        print(f"\nNo files were moved. Log: {log_path}")
+        if res["skipped"]:
+            print(f"  skipped: {res['skipped']} file(s)")
+        if res["errors"]:
+            print(f"  errors:  {res['errors']} file(s) (see log)")
+        return 0
+
+    print(f"\nQuarantine complete (batch #{res['batch_id']}). Log: {log_path}")
+    print(f"  moved to quarantine: {res['moved']} file(s)")
+    print(f"  space freed:         {_fmt_bytes(res['total_bytes'])}")
+    if res["skipped"]:
+        print(f"  skipped:             {res['skipped']} file(s)")
+    if res["errors"]:
+        print(f"  errors:              {res['errors']} file(s) (see log)")
+    if res["quarantine_roots"]:
+        print("  quarantine folder(s):")
+        for root in res["quarantine_roots"]:
+            print(f"    {root}")
     print(
-        f"'{args._name}' is not implemented yet — Phases 1-6 ('scan', 'hash', "
-        "'metadata', 'phash', 'report') are available.",
-        file=sys.stderr,
+        f"\nNothing was deleted. To restore everything, run:\n  photodedupe apply --db {args.db} --undo"
     )
-    return 1
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

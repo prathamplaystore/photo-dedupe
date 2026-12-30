@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS report (
   keeper_reasons_json TEXT,
   members_json TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_report_group_key ON report(group_key);
 
 CREATE TABLE IF NOT EXISTS scan_roots (
   drive_label TEXT PRIMARY KEY,
@@ -88,9 +89,10 @@ CREATE TABLE IF NOT EXISTS quarantine_moves (
   dest_path TEXT NOT NULL,
   size_bytes INTEGER,
   status TEXT NOT NULL,
-  error TEXT
+  error TEXT,
+  FOREIGN KEY (batch_id) REFERENCES quarantine_batches(batch_id)
 );
-CREATE INDEX IF NOT EXISTS idx_quarantine_moves_batch ON quarantine_moves(batch_id);
+CREATE INDEX IF NOT EXISTS idx_quarantine_moves_batch_id ON quarantine_moves(batch_id);
 """
 
 # Bump when SCHEMA_SQL changes in a way that needs a migration.
