@@ -229,7 +229,8 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
         raise ValueError(f"Unknown strategy: {strategy!r}")
 
     rows = conn.execute(
-        "SELECT r.group_key, r.recommended_keep, r.members_json, d.status AS decision_status "
+        "SELECT r.group_key, r.recommended_keep, r.members_json, "
+        "       d.status AS decision_status, d.strategy AS decision_strategy "
         "FROM report r "
         "LEFT JOIN group_decisions d ON d.group_key = r.group_key "
         "WHERE r.match_type = 'near' "
@@ -242,6 +243,7 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
     quarantine_count = 0
     quarantine_bytes = 0
     skipped_groups = 0
+    manual_preserved = 0
     updates: list[tuple[str, str, str, str, float]] = []
     now = time.time()
 
@@ -251,6 +253,10 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
     for r in rows:
         if r["decision_status"] == "skipped":
             skipped_groups += 1
+            continue
+        # Preserve groups where the user manually picked a keeper by hand.
+        if r["decision_status"] == "approved" and r["decision_strategy"] == "manual":
+            manual_preserved += 1
             continue
         members = _enrich_members_for_picker(_parse_json_list(r["members_json"]))
         if len(members) < 2:
@@ -275,6 +281,7 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
         "quarantine_count": quarantine_count,
         "quarantine_bytes": quarantine_bytes,
         "skipped_groups": skipped_groups,
+        "manual_preserved": manual_preserved,
     }
     return summary, updates
 
@@ -570,11 +577,36 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
             pending_groups = max(0, total_groups - approved_groups - skipped_groups)
             total_wasted_bytes = int(group_row["total_wasted_bytes"] or 0)
 
+            # Surface the latest un-undone batch that still has restorable moves
+            # (including interrupted 'moving' rows from a crash on file #1).
             batch_row = conn.execute(
-                "SELECT batch_id, created_at, quarantine_root, file_count, total_bytes, undone_at "
-                "FROM quarantine_batches ORDER BY batch_id DESC LIMIT 1"
+                "SELECT b.batch_id, b.created_at, b.quarantine_root, b.file_count, "
+                "       b.total_bytes, b.undone_at, "
+                "       COUNT(m.id) AS active_moves, "
+                "       COALESCE(SUM(m.size_bytes), 0) AS active_bytes "
+                "FROM quarantine_batches b "
+                "INNER JOIN quarantine_moves m "
+                "  ON m.batch_id = b.batch_id "
+                " AND m.status IN ('moved', 'moving', 'undo_conflict') "
+                "WHERE b.undone_at IS NULL "
+                "GROUP BY b.batch_id "
+                "ORDER BY b.batch_id DESC LIMIT 1"
             ).fetchone()
-            last_batch = dict(batch_row) if batch_row is not None else None
+            if batch_row is not None:
+                last_batch = {
+                    "batch_id": batch_row["batch_id"],
+                    "created_at": batch_row["created_at"],
+                    "quarantine_root": batch_row["quarantine_root"],
+                    "file_count": max(
+                        int(batch_row["file_count"] or 0), int(batch_row["active_moves"] or 0)
+                    ),
+                    "total_bytes": max(
+                        int(batch_row["total_bytes"] or 0), int(batch_row["active_bytes"] or 0)
+                    ),
+                    "undone_at": batch_row["undone_at"],
+                }
+            else:
+                last_batch = None
         finally:
             conn.close()
 

@@ -487,6 +487,14 @@ html, body {
   color: var(--text-secondary);
 }
 
+.add-folder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .reassure-strip {
   display: flex;
   flex-wrap: wrap;

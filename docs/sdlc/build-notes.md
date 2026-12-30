@@ -1,7 +1,7 @@
 Feature: local-web-ui
 Status: Built (Slices 1–5 complete, pushed to origin/t3/photo-dedupe-ux-overview)
 Summary: 100% offline local web UI (Look B), reversible quarantine + undo, MIH WhatsApp matching, Settings drawer, CI & PyInstaller bundle
-Verified: ruff check (pass), ruff format --check (pass), node --check app.js (pass), pytest (87 passed), --smoke-test HEIC+API (pass)
+Verified: ruff check (pass), ruff format --check (pass), node --check app.js (pass), pytest (89 passed), --smoke-test HEIC+API (pass)
 Commits: 504a712 (slice 1), b1d39d5 (slice 2), 41ecf7c (slice 3), 3481f04 (slice 4), beb1f31 (slice 5)
 Not run locally: PyInstaller macOS/Windows frozen archive build (configured in .github/workflows/release.yml for /ship)
 Next stage: /check
@@ -16,12 +16,14 @@ Next stage: /check
 
 - **Check-fix pass & demo UI polish:** Resolved all 8 blocking `/check` findings (unified overlapping exact+near rows so every file appears in strictly one row, pruned unselected roots on fresh UI scans, paginated Review UI past 200 groups, hydrated persistent Undo banner from `last_batch` + honest `moved == 0` rendering, verified both keeper & removals against reviewed `members_json` snapshot + blocked apply/undo while paused, respected skipped exact groups & manual keepers, re-checked pHash distance on keeper swaps, logged move intent before moving and fell back cleanly if `applied_log.csv` is locked) plus the 3 live-demo UI tweaks (`btn-soft-primary` on `Approve & next →`, renamed `Review quarantine plan →` to `Finalize →`, removed redundant Step 4 confirmation radio cards).
 
+- **Final polish pass:** Added multi-folder Step 1 UI (`+ Add another folder or drive`, supporting 1–10 folders/drives), crash-recovery for interrupted `'moving'` rows in `undo_batch()` + `/api/state` `last_batch`, and preserved hand-picked `strategy='manual'` keepers during bulk similar approvals (with a plain modal note).
+
 ## How it was verified
 
 - `.venv\Scripts\ruff.exe check .` → `All checks passed!`
 - `.venv\Scripts\ruff.exe format --check .` → `35 files already formatted`
 - `node --check photodedupe/ui_assets/app.js` → `JS syntax OK`
-- `.venv\Scripts\python.exe -m pytest -q` → `87 passed in 3.54s` (including HEIC decode, portrait WhatsApp 90-day-apart near-matching, `samefile`/no-overwrite quarantine guards, localhost `Host`+token security, Settings instant re-group, voice/offline checks, and `--smoke-test`).
+- `.venv\Scripts\python.exe -m pytest -q` → `89 passed` (including HEIC decode, portrait WhatsApp 90-day-apart near-matching, `samefile`/no-overwrite quarantine guards, localhost `Host`+token security, Settings instant re-group, voice/offline checks, and `--smoke-test`).
 
 ## Notes & items deferred
 

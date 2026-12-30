@@ -54,46 +54,14 @@
       <section class="screen active" id="screen-1" aria-label="Step 1: Pick folders">
         <div class="screen-intro">
           <h1>Pick the folders you want to check</h1>
-          <p>Start with one folder, or compare your computer against an external drive. Nothing moves until you review and approve the plan.</p>
+          <p>Check one folder, or add extra folders and external drives to compare across all of them. Nothing moves until you review and approve the plan.</p>
         </div>
 
-        <div class="mode-switch" role="radiogroup" aria-label="Folder scan mode">
-          <button type="button" class="mode-card" id="mode-one" role="radio" aria-checked="false">
-            <span class="radio-dot" aria-hidden="true"></span>
-            <div>
-              <div class="mode-title">1 folder</div>
-              <div class="mode-desc">Find duplicate photos inside a single folder and its subfolders.</div>
-            </div>
-          </button>
-          <button type="button" class="mode-card active" id="mode-two" role="radio" aria-checked="true">
-            <span class="radio-dot" aria-hidden="true"></span>
-            <div>
-              <div class="mode-title">2 folders or drives</div>
-              <div class="mode-desc">Compare your main library against an external drive or backup folder.</div>
-            </div>
-          </button>
-        </div>
+        <div class="folder-grid" id="folder-list"></div>
 
-        <div class="folder-grid" id="folder-grid">
-          <div class="folder-card">
-            <div class="folder-card-head">
-              <span class="folder-label">Folder 1 · Main library</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="pick-folder-1">Choose folder…</button>
-            </div>
-            <label class="sr-only" for="folder-1-input">Folder 1 path</label>
-            <input type="text" class="path-input" id="folder-1-input" placeholder="e.g. C:\Users\You\Pictures or /Users/you/Pictures" autocomplete="off" />
-            <div class="folder-card-foot">Includes subfolders · Read-only</div>
-          </div>
-
-          <div class="folder-card" id="folder-2-card">
-            <div class="folder-card-head">
-              <span class="folder-label">Folder 2 · Backup or external drive</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="pick-folder-2">Choose folder…</button>
-            </div>
-            <label class="sr-only" for="folder-2-input">Folder 2 path</label>
-            <input type="text" class="path-input" id="folder-2-input" placeholder="e.g. F:\Backup or /Volumes/Backup" autocomplete="off" />
-            <div class="folder-card-foot">External drive or second folder · Read-only</div>
-          </div>
+        <div class="add-folder-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="add-folder-btn">+ Add another folder or drive</button>
+          <span class="muted-sub">Compare 1, 2, 3, or more locations in one scan.</span>
         </div>
 
         <div class="inline-error hidden" id="step1-error" role="alert"></div>
@@ -388,6 +356,7 @@
           <div id="modal-quarantined-text"></div>
         </div>
       </div>
+      <div class="muted-sub hidden" id="modal-manual-note" style="margin-bottom: 14px;"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="modal-cancel-btn">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="modal-confirm-btn">Confirm choice</button>

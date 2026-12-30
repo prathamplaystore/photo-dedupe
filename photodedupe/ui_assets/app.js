@@ -22,7 +22,8 @@
 
   const state = {
     step: 1,
-    folderMode: 2,
+    folders: [""],
+    foldersHydrated: false,
     appState: null,
     settings: { similarity_distance: 7, workers: 8, near_matching_enabled: true },
     draftSettings: { similarity_distance: 7, workers: 8, near_matching_enabled: true },
@@ -164,14 +165,14 @@
     state.settings = data.settings || state.settings;
 
     const roots = data.scan_roots || [];
-    if (roots.length >= 1 && !$("folder-1-input").value) {
-      $("folder-1-input").value = roots[0].path;
-    }
-    if (roots.length >= 2 && !$("folder-2-input").value) {
-      $("folder-2-input").value = roots[1].path;
-      setFolderMode(2);
-    } else if (roots.length === 1 && !$("folder-2-input").value) {
-      setFolderMode(1);
+    if (!state.foldersHydrated) {
+      state.foldersHydrated = true;
+      if (roots.length > 0) {
+        state.folders = roots.map((r) => r.path || "");
+      } else {
+        state.folders = [""];
+      }
+      renderFolderList();
     }
 
     const counts = data.counts || {};
@@ -203,23 +204,78 @@
     return data;
   }
 
-  function setFolderMode(mode) {
-    state.folderMode = mode;
-    const isTwo = mode === 2;
-    $("mode-one").classList.toggle("active", !isTwo);
-    $("mode-one").setAttribute("aria-checked", String(!isTwo));
-    $("mode-two").classList.toggle("active", isTwo);
-    $("mode-two").setAttribute("aria-checked", String(isTwo));
-    $("folder-grid").classList.toggle("single", !isTwo);
-    $("folder-2-card").classList.toggle("hidden", !isTwo);
+  const MAX_FOLDERS = 10;
+
+  function renderFolderList() {
+    const container = $("folder-list");
+    container.classList.toggle("single", state.folders.length === 1);
+    container.innerHTML = "";
+
+    state.folders.forEach((pathVal, idx) => {
+      const card = document.createElement("div");
+      card.className = "folder-card";
+
+      const subtitle =
+        idx === 0
+          ? "Main library"
+          : idx === 1
+          ? "Backup or external drive"
+          : "Extra folder or drive";
+      const placeholder =
+        idx === 0
+          ? "e.g. C:\\Users\\You\\Pictures or /Users/you/Pictures"
+          : "e.g. F:\\Backup or /Volumes/Backup";
+      const removeBtn =
+        state.folders.length > 1
+          ? `<button type="button" class="btn btn-ghost btn-sm remove-folder-btn" data-idx="${idx}">Remove</button>`
+          : "";
+
+      card.innerHTML = `
+        <div class="folder-card-head">
+          <span class="folder-label">Folder ${idx + 1} · ${subtitle}</span>
+          <div class="btn-row">
+            ${removeBtn}
+            <button type="button" class="btn btn-secondary btn-sm pick-folder-btn" data-idx="${idx}">Choose folder…</button>
+          </div>
+        </div>
+        <label class="sr-only" for="folder-input-${idx}">Folder ${idx + 1} path</label>
+        <input type="text" class="path-input folder-path-input" id="folder-input-${idx}" data-idx="${idx}" value="${escapeHtml(pathVal)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" />
+        <div class="folder-card-foot">Includes subfolders · Read-only</div>
+      `;
+      container.appendChild(card);
+    });
+
+    container.querySelectorAll(".folder-path-input").forEach((input) => {
+      input.addEventListener("input", () => {
+        const i = Number(input.dataset.idx);
+        state.folders[i] = input.value;
+      });
+    });
+
+    container.querySelectorAll(".pick-folder-btn").forEach((btn) => {
+      btn.addEventListener("click", () => pickFolderAt(Number(btn.dataset.idx)));
+    });
+
+    container.querySelectorAll(".remove-folder-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.idx);
+        if (state.folders.length > 1) {
+          state.folders.splice(i, 1);
+          renderFolderList();
+        }
+      });
+    });
+
+    $("add-folder-btn").disabled = state.folders.length >= MAX_FOLDERS;
   }
 
-  async function pickFolderInto(inputId) {
+  async function pickFolderAt(idx) {
     setInlineError("step1-error", "");
     try {
       const res = await api("POST", "/api/pick-folder", {});
       if (res.path) {
-        $(inputId).value = res.path;
+        state.folders[idx] = res.path;
+        renderFolderList();
       } else if (res.unsupported) {
         setInlineError(
           "step1-error",
@@ -233,11 +289,14 @@
 
   async function startScan() {
     setInlineError("step1-error", "");
-    const p1 = $("folder-1-input").value.trim();
-    const p2 = $("folder-2-input").value.trim();
     const drives = [];
-    if (p1) drives.push({ label: "drive_a", path: p1 });
-    if (state.folderMode === 2 && p2) drives.push({ label: "drive_b", path: p2 });
+    state.folders.forEach((raw) => {
+      const trimmed = (raw || "").trim();
+      if (trimmed) {
+        const label = `drive_${String.fromCharCode(97 + drives.length)}`;
+        drives.push({ label, path: trimmed });
+      }
+    });
 
     if (drives.length === 0) {
       setInlineError("step1-error", "Choose at least one photo folder before starting the scan.");
@@ -606,6 +665,16 @@
           `<strong>${qCount} full-size originals</strong> (${qBytes}) will be queued for <span class="mono">_duplicates_review</span> (reversible with Undo).`;
         $("modal-confirm-btn").textContent = "Confirm: Keep all smaller copies";
       }
+      const manualNote = $("modal-manual-note");
+      const manualCount = preview.manual_preserved || 0;
+      if (manualCount > 0) {
+        manualNote.textContent =
+          `Your ${manualCount} hand-picked ${manualCount === 1 ? "group stays" : "groups stay"} untouched.`;
+        manualNote.classList.remove("hidden");
+      } else {
+        manualNote.classList.add("hidden");
+      }
+      $("modal-confirm-btn").disabled = n === 0;
       $("confirm-modal").classList.remove("hidden");
     } catch (err) {
       showGlobalBanner(err.message);
@@ -884,12 +953,16 @@
     btn.addEventListener("click", () => goToStep(Number(btn.dataset.step)));
   });
 
-  $("mode-one").addEventListener("click", () => setFolderMode(1));
-  $("mode-two").addEventListener("click", () => setFolderMode(2));
-  $("pick-folder-1").addEventListener("click", () => pickFolderInto("folder-1-input"));
-  $("pick-folder-2").addEventListener("click", () => pickFolderInto("folder-2-input"));
+  $("add-folder-btn").addEventListener("click", () => {
+    if (state.folders.length < MAX_FOLDERS) {
+      state.folders.push("");
+      renderFolderList();
+    }
+  });
   $("start-scan-btn").addEventListener("click", startScan);
   $("resume-review-btn").addEventListener("click", () => goToStep(3));
+
+  renderFolderList();
 
   $("pause-resume-btn").addEventListener("click", togglePauseResume);
   $("error-resume-btn").addEventListener("click", async () => {

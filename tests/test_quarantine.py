@@ -849,3 +849,65 @@ def test_locked_applied_log_csv_falls_back_without_aborting_apply(tmp_path, monk
         assert fallback.is_file()
     finally:
         conn.close()
+
+
+def test_undo_recovers_interrupted_moving_row_and_checks_size(tmp_path):
+    """A crash leaving a row in status='moving' after the file moved is recovered by undo_batch."""
+    conn = open_db(tmp_path / "crash.sqlite")
+    try:
+        src = tmp_path / "Photos" / "dup.jpg"
+        q_root = tmp_path / "Photos" / "_duplicates_review"
+        dest = q_root / "dup.jpg"
+        q_root.mkdir(parents=True)
+        payload = b"real-photo-bytes-1234567890"
+        dest.write_bytes(payload)
+
+        cur = conn.execute(
+            "INSERT INTO quarantine_batches "
+            "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
+            "VALUES ('2026-12-30T00:00:00+00:00', ?, 0, 0, NULL)",
+            (str(q_root),),
+        )
+        batch_id = cur.lastrowid
+        conn.execute(
+            "INSERT INTO quarantine_moves "
+            "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
+            "VALUES (?, 'g1', ?, ?, ?, 'moving', NULL)",
+            (batch_id, str(src), str(dest), len(payload)),
+        )
+        conn.commit()
+
+        undo_res = quarantine.undo_batch(conn, batch_id=batch_id)
+        assert undo_res["restored"] == 1
+        assert undo_res["fully_undone"] is True
+        assert src.is_file() and src.read_bytes() == payload
+        assert not dest.exists()
+
+        # Size mismatch on an interrupted 'moving' row must NOT auto-restore (flags conflict).
+        q_root.mkdir(parents=True, exist_ok=True)
+        src2 = tmp_path / "Photos" / "other.jpg"
+        dest2 = q_root / "other.jpg"
+        dest2.write_bytes(b"different-size-content")
+        cur2 = conn.execute(
+            "INSERT INTO quarantine_batches "
+            "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
+            "VALUES ('2026-12-30T00:00:01+00:00', ?, 0, 0, NULL)",
+            (str(q_root),),
+        )
+        b2 = cur2.lastrowid
+        conn.execute(
+            "INSERT INTO quarantine_moves "
+            "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
+            "VALUES (?, 'g2', ?, ?, 99999, 'moving', NULL)",
+            (b2, str(src2), str(dest2)),
+        )
+        conn.commit()
+
+        undo_res2 = quarantine.undo_batch(conn, batch_id=b2)
+        assert undo_res2["restored"] == 0
+        assert undo_res2["conflicts"] == 1
+        assert undo_res2["fully_undone"] is False
+        assert not src2.exists()
+        assert dest2.is_file()
+    finally:
+        conn.close()

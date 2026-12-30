@@ -820,3 +820,125 @@ def test_check_regressions_folder_switch_paused_apply_skip_bulk_and_ui_tweaks(
     assert 'id="last-batch-banner"' in html
     assert "activeUndoBatch" in js
     assert "jumpToGroupIndex" in js
+    assert 'id="add-folder-btn"' in html
+    assert "+ Add another folder or drive" in html
+
+
+def test_bulk_similar_preserves_manual_keepers_and_three_folder_scan_works(
+    tmp_path: Path,
+) -> None:
+    """Verify (1) 3-folder scans work end-to-end, (2) bulk similar preserves hand-picked
+    manual keepers, and (3) /api/state surfaces an interrupted 'moving' batch for Undo."""
+    db_path = tmp_path / "three.sqlite"
+    f1 = tmp_path / "DriveOne"
+    f2 = tmp_path / "DriveTwo"
+    f3 = tmp_path / "DriveThree"
+
+    orig = f1 / "Albums" / "trip.jpg"
+    wa = f2 / "WhatsApp Images" / "IMG-WA001.jpg"
+    third_copy = f3 / "Backup" / "trip_copy.jpg"
+    _make_rich_jpeg(
+        orig, size=(1600, 1200), seed=10, quality=98, exif_datetime="2024:07:01 10:00:00"
+    )
+    wa.parent.mkdir(parents=True, exist_ok=True)
+    third_copy.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(orig) as im:
+        im.resize((1000, 750), Image.Resampling.LANCZOS).save(
+            wa, format="JPEG", quality=90, subsampling=0
+        )
+    shutil.copy2(orig, third_copy)
+
+    with ui_server.create_server(db_path) as handle:
+        port = handle.port
+        auth = {"X-Session-Token": handle.token}
+
+        # Scan 3 folders in one go.
+        status, _, _ = _request(
+            port,
+            "POST",
+            "/api/scan/start",
+            body={
+                "drives": [
+                    {"label": "drive_a", "path": str(f1)},
+                    {"label": "drive_b", "path": str(f2)},
+                    {"label": "drive_c", "path": str(f3)},
+                ]
+            },
+            headers=auth,
+        )
+        assert status == 200
+        assert handle.runner.wait(timeout=20.0)
+
+        status, _, raw = _request(port, "GET", "/api/state", headers=auth)
+        assert status == 200
+        st = json.loads(raw)
+        assert len(st["scan_roots"]) == 3
+        assert st["counts"]["files"] == 3
+        assert st["counts"]["similar_groups"] == 1
+
+        # Hand-pick third_copy as keeper via manual decision.
+        status, _, raw = _request(port, "GET", "/api/groups?filter=similar", headers=auth)
+        g = json.loads(raw)["groups"][0]
+        gkey = g["group_key"]
+        hand_picked = str(third_copy.resolve())
+        status, _, _ = _request(
+            port,
+            "POST",
+            f"/api/groups/{gkey}/decision",
+            body={"status": "approved", "keep_path": hand_picked},
+            headers=auth,
+        )
+        assert status == 200
+
+        # Bulk preview + bulk confirm must preserve the hand-picked manual keeper!
+        status, _, raw = _request(
+            port,
+            "POST",
+            "/api/groups/bulk",
+            body={"match_type": "similar", "action": "preview", "strategy": "keep_smaller"},
+            headers=auth,
+        )
+        assert status == 200
+        prev = json.loads(raw)
+        assert prev["manual_preserved"] == 1
+        assert prev["group_count"] == 0
+
+        status, _, raw = _request(
+            port,
+            "POST",
+            "/api/groups/bulk",
+            body={"match_type": "similar", "strategy": "keep_smaller", "confirmed": True},
+            headers=auth,
+        )
+        assert status == 200
+        assert json.loads(raw)["manual_preserved"] == 1
+
+        status, _, raw = _request(port, "GET", "/api/groups?filter=similar", headers=auth)
+        assert json.loads(raw)["groups"][0]["selected_keep"] == hand_picked
+
+        # Insert an interrupted 'moving' batch (file_count=0) and verify /api/state surfaces it!
+        conn = db.connect(db_path)
+        try:
+            cur = conn.execute(
+                "INSERT INTO quarantine_batches "
+                "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
+                "VALUES ('2026-12-30T00:00:00+00:00', ?, 0, 0, NULL)",
+                (str(f1 / "_duplicates_review"),),
+            )
+            bid = cur.lastrowid
+            conn.execute(
+                "INSERT INTO quarantine_moves "
+                "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
+                "VALUES (?, ?, ?, ?, 1234, 'moving', NULL)",
+                (bid, gkey, str(orig), str(f1 / "_duplicates_review" / "trip.jpg")),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, _, raw = _request(port, "GET", "/api/state", headers=auth)
+        assert status == 200
+        lb = json.loads(raw)["last_batch"]
+        assert lb is not None
+        assert lb["batch_id"] == bid
+        assert lb["file_count"] == 1

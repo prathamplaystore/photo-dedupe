@@ -217,6 +217,17 @@ def _copy_verify_unlink(
         return candidate
 
 
+def _pick_free_dest(dest: str) -> str:
+    """Return *dest* or the first non-existent ``stem (n).ext`` variant."""
+    stem, ext = os.path.splitext(dest)
+    attempt = 0
+    while True:
+        candidate = dest if attempt == 0 else f"{stem} ({attempt}){ext}"
+        if not os.path.lexists(candidate):
+            return candidate
+        attempt += 1
+
+
 def _move_without_overwrite(src: str, dest: str, *, allow_rename: bool = True) -> str:
     """Move *src* to *dest* without ever overwriting an existing file.
 
@@ -910,20 +921,22 @@ def apply_quarantine(
                 )
                 batch_id = cur.lastrowid
 
-            # Log move intent in SQLite BEFORE moving so crashes never lose history.
+            # Log move intent with the collision-resolved destination BEFORE moving
+            # so a crash mid-move never loses undo history.
+            planned_dest = _pick_free_dest(dest)
             move_cur = conn.execute(
                 "INSERT INTO quarantine_moves "
                 "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
                 "VALUES (?, ?, ?, ?, ?, 'moving', NULL)",
-                (batch_id, group_key, src, dest, st.st_size),
+                (batch_id, group_key, src, planned_dest, st.st_size),
             )
             move_id = move_cur.lastrowid
             conn.commit()
 
             try:
-                actual_dest = _move_without_overwrite(src, dest, allow_rename=True)
+                actual_dest = _move_without_overwrite(src, planned_dest, allow_rename=True)
             except OSError as exc:
-                log.warning("failed to move %s -> %s: %s", src, dest, exc)
+                log.warning("failed to move %s -> %s: %s", src, planned_dest, exc)
                 conn.execute(
                     "UPDATE quarantine_moves SET status = 'error', error = ? WHERE id = ?",
                     (str(exc), move_id),
@@ -934,7 +947,7 @@ def apply_quarantine(
                     {
                         "group_key": group_key,
                         "source_path": src,
-                        "dest_path": dest,
+                        "dest_path": planned_dest,
                         "size_bytes": st.st_size,
                         "status": "error",
                         "error": str(exc),
@@ -1057,9 +1070,9 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
             raise ValueError(f"Quarantine batch {batch_id} not found")
 
     moves = conn.execute(
-        "SELECT id, group_key, source_path, dest_path, size_bytes "
+        "SELECT id, group_key, source_path, dest_path, size_bytes, status "
         "FROM quarantine_moves "
-        "WHERE batch_id = ? AND status IN ('moved', 'undo_conflict') "
+        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict') "
         "ORDER BY id DESC",
         (batch_id,),
     ).fetchall()
@@ -1076,6 +1089,60 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
         source_path = m["source_path"]
         dest_path = m["dest_path"]
         size_bytes = m["size_bytes"] or 0
+        move_status = m["status"]
+
+        # Crash recovery for interrupted 'moving' rows:
+        # - If source still exists and dest does not, the crash happened before moving.
+        # - If dest exists and source does not, verify size_bytes before restoring.
+        if move_status == "moving":
+            src_exists = os.path.lexists(source_path)
+            dst_exists = os.path.isfile(dest_path)
+            if src_exists and not dst_exists:
+                conn.execute(
+                    "UPDATE quarantine_moves SET status = 'undone', error = NULL WHERE id = ?",
+                    (move_id,),
+                )
+                conn.commit()
+                details.append(
+                    {
+                        "move_id": move_id,
+                        "group_key": group_key,
+                        "source_path": source_path,
+                        "dest_path": dest_path,
+                        "size_bytes": size_bytes,
+                        "status": "undone",
+                    }
+                )
+                continue
+            if dst_exists and not src_exists and size_bytes > 0:
+                try:
+                    actual_size = os.path.getsize(dest_path)
+                except OSError:
+                    actual_size = -1
+                if actual_size != size_bytes:
+                    msg = (
+                        f"Cannot auto-restore interrupted move {dest_path}: "
+                        f"size mismatch ({actual_size} vs {size_bytes})"
+                    )
+                    log.warning(msg)
+                    conflicts += 1
+                    conn.execute(
+                        "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
+                        (msg, move_id),
+                    )
+                    conn.commit()
+                    details.append(
+                        {
+                            "move_id": move_id,
+                            "group_key": group_key,
+                            "source_path": source_path,
+                            "dest_path": dest_path,
+                            "size_bytes": size_bytes,
+                            "status": "undo_conflict",
+                            "error": msg,
+                        }
+                    )
+                    continue
 
         if os.path.lexists(source_path):
             msg = f"Cannot restore {dest_path}: a file already exists at {source_path}"
@@ -1186,7 +1253,7 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
 
     remaining = conn.execute(
         "SELECT COUNT(*) FROM quarantine_moves "
-        "WHERE batch_id = ? AND status IN ('moved', 'undo_conflict')",
+        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict')",
         (batch_id,),
     ).fetchone()[0]
 
