@@ -4,8 +4,9 @@ Find duplicate photos and videos across two drives (or inside one folder) and ge
 review report telling you which copy to keep. Built for big collections: it has been run
 on 100,000+ files.
 
-**It never deletes or moves anything.** Every scan is read-only. The output is a CSV you
-read and act on yourself.
+**It never deletes anything.** Every scan is read-only. You review duplicate groups
+visually in a local offline web UI (or in a CSV), and approving extras only **moves** them
+into a reversible `_duplicates_review` quarantine folder with one-click Undo.
 
 ## How it started
 
@@ -30,32 +31,52 @@ finished. That's where you come in.
 
 - **Exact duplicates:** byte-identical files, by SHA-256. A cheap size + quick-hash
   prefilter means most files never need a full read.
-- **Near duplicates:** the same picture with different bytes, such as a WhatsApp-recompressed
-  copy, a slight crop or a re-save. Found by perceptual hash (pHash).
+- **Near duplicates (including different-size WhatsApp copies):** the same picture with
+  different bytes, file sizes, or dates — such as a 4 MB camera original and a 180 KB
+  WhatsApp-recompressed copy saved months later (including rotated portrait photos). Found
+  by perceptual hash (default sensitivity `7`; configurable `Strict 4 / Balanced 7 / Loose 10`
+  in Settings or `--max-distance`).
 - **Which copy to keep:** per group it prefers the copy with EXIF data, then the larger
   file, then one *not* in a `WhatsApp` / `Telegram` / `Downloads` / `Cache` folder, then
   one you filed into a named folder over one still in `DCIM` / `Camera Roll` /
-  `Screenshots`, then the older one.
+  `Screenshots`, then the older one. (Or swap any group — or choose **Keep all smaller /
+  compressed copies** with a double confirmation.)
+- **Reversible quarantine & undo:** approved copies move into `_duplicates_review` on the
+  same drive they came from, with an immediate log so Undo puts every file back.
 
 Everything lives in one SQLite file, so every step is resumable: unplug the drive, put
-the laptop to sleep, rerun the command and it carries on where it stopped.
+the laptop to sleep, rerun the command (or click Resume) and it carries on where it stopped.
 
-## Install
+## Quick start: Local Web UI (Mac & Windows)
+
+### Option A — Download (no terminal needed)
+
+Download `photodedupe-macos-arm64.zip` (Apple Silicon Mac) or `photodedupe-windows-x64.zip`
+(Windows) from [GitHub Releases](https://github.com/prathamplaystore/photo-dedupe/releases),
+unzip it, and open `photodedupe`. It launches 100% locally in your web browser.
+
+Because these open-source builds are unsigned, your OS shows a one-time warning on first launch:
+- **macOS:** Right-click `photodedupe.app` → **Open** → **Open** (on newer macOS, also check
+  *System Settings → Privacy & Security → Open Anyway*).
+- **Windows:** In the SmartScreen popup, click **More info** → **Run anyway**.
+
+### Option B — Install with Python
 
 Python 3.11 or newer.
 
 ```bash
 pip install git+https://github.com/prathamplaystore/photo-dedupe
-photodedupe --help
+photodedupe ui
 ```
 
 This brings Pillow, pillow-heif (iPhone `.heic`), and imagehash with it. For video metadata, install
 [ffmpeg](https://ffmpeg.org/) so `ffprobe` is on your PATH; without it videos are still
-hashed, just without dates and durations.
+matched byte-for-byte, just without dates and durations.
 
-## Use
+## Use from the command line
 
-Run the steps in order. Each one reads and updates `dedupe.sqlite` (change it with `--db`).
+Run the steps in order (or use `photodedupe ui` to run them all with visual review). Each
+command reads and updates `dedupe.sqlite` (change it with `--db`).
 
 ```bash
 # 1. Inventory both drives (or pass only --drive-a for a single folder)
@@ -67,11 +88,18 @@ photodedupe hash
 # 3. EXIF / video metadata (used to pick which copy to keep)
 photodedupe metadata
 
-# 4. Near duplicates
+# 4. Near duplicates (default max-distance: 7; use 4 for strict or 10 for loose)
 photodedupe phash
 
 # 5. The review report, biggest wins first
 photodedupe report --out report.csv
+
+# 6. Move approved duplicates to _duplicates_review (never deletes)
+photodedupe apply --exact-only --dry-run   # preview exact duplicates first
+photodedupe apply --exact-only             # or --report report.csv / UI approvals
+
+# Undo the latest quarantine batch
+photodedupe apply --undo
 ```
 
 Add `-v` to see progress logs in the console. Full logs are always written next to the
@@ -95,9 +123,9 @@ Each file appears in at most one place to remove. Byte-identical copies are sett
 their `exact` row; a `near` row then compares the kept copy against visually similar,
 *different* files, so the rows never contradict each other.
 
-Open it in a spreadsheet, check the groups, and remove what you agree with. An `apply`
-command that moves (never deletes) the extras into a quarantine folder is planned but not
-built yet.
+Open the report in a spreadsheet (or launch `photodedupe ui` for side-by-side thumbnail
+review), check the groups, and run `photodedupe apply` (or click **Move to quarantine** in
+the UI) to move approved extras into `_duplicates_review` with full Undo support.
 
 ## Extra scripts
 

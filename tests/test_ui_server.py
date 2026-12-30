@@ -687,3 +687,31 @@ def test_ui_assets_served_offline_and_match_voice_rules(tmp_path: Path) -> None:
     pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
     assert "[tool.setuptools.package-data]" in pyproject
     assert "ui_assets/*" in pyproject
+
+
+def test_ui_launcher_handles_none_stdio_and_smoke_test(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from photodedupe import ui_launcher
+
+    orig_out, orig_err = sys.stdout, sys.stderr
+    try:
+        monkeypatch.setattr(sys, "stdout", None)
+        monkeypatch.setattr(sys, "stderr", None)
+        ui_launcher.guard_stdio()
+        assert sys.stdout is not None
+        assert sys.stderr is not None
+        # Ensure writes succeed without crashing under --windowed.
+        print("windowed-safe-write")
+        sys.stdout.close()
+        sys.stderr.close()
+    finally:
+        monkeypatch.setattr(sys, "stdout", orig_out)
+        monkeypatch.setattr(sys, "stderr", orig_err)
+
+    db_default = ui_launcher.default_db_path()
+    assert db_default.name == "dedupe.sqlite"
+    assert db_default.parent.is_dir()
+
+    # Run the built-in HEIC + localhost UI smoke test directly.
+    assert ui_launcher.main(["--smoke-test"]) == 0
