@@ -1092,8 +1092,7 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
         move_status = m["status"]
 
         # Crash recovery for interrupted 'moving' rows:
-        # - If source still exists and dest does not, the crash happened before moving.
-        # - If dest exists and source does not, verify size_bytes before restoring.
+        # If source still exists and dest does not, the crash happened before moving.
         if move_status == "moving":
             src_exists = os.path.lexists(source_path)
             dst_exists = os.path.isfile(dest_path)
@@ -1114,35 +1113,6 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
                     }
                 )
                 continue
-            if dst_exists and not src_exists and size_bytes > 0:
-                try:
-                    actual_size = os.path.getsize(dest_path)
-                except OSError:
-                    actual_size = -1
-                if actual_size != size_bytes:
-                    msg = (
-                        f"Cannot auto-restore interrupted move {dest_path}: "
-                        f"size mismatch ({actual_size} vs {size_bytes})"
-                    )
-                    log.warning(msg)
-                    conflicts += 1
-                    conn.execute(
-                        "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
-                        (msg, move_id),
-                    )
-                    conn.commit()
-                    details.append(
-                        {
-                            "move_id": move_id,
-                            "group_key": group_key,
-                            "source_path": source_path,
-                            "dest_path": dest_path,
-                            "size_bytes": size_bytes,
-                            "status": "undo_conflict",
-                            "error": msg,
-                        }
-                    )
-                    continue
 
         if os.path.lexists(source_path):
             msg = f"Cannot restore {dest_path}: a file already exists at {source_path}"
@@ -1187,6 +1157,38 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
                 }
             )
             continue
+
+        # Always verify file size matches recorded size_bytes before restoring
+        # (protects both first and repeated Undo retries on interrupted/modified files).
+        if size_bytes > 0:
+            try:
+                actual_size = os.path.getsize(dest_path)
+            except OSError:
+                actual_size = -1
+            if actual_size != size_bytes:
+                msg = (
+                    f"Cannot auto-restore {dest_path}: "
+                    f"size mismatch ({actual_size} vs {size_bytes})"
+                )
+                log.warning(msg)
+                conflicts += 1
+                conn.execute(
+                    "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
+                    (msg, move_id),
+                )
+                conn.commit()
+                details.append(
+                    {
+                        "move_id": move_id,
+                        "group_key": group_key,
+                        "source_path": source_path,
+                        "dest_path": dest_path,
+                        "size_bytes": size_bytes,
+                        "status": "undo_conflict",
+                        "error": msg,
+                    }
+                )
+                continue
 
         try:
             _move_without_overwrite(dest_path, source_path, allow_rename=False)

@@ -1,85 +1,83 @@
 # photodedupe
 
-Find duplicate photos and videos across two drives (or inside one folder) and get a
-review report telling you which copy to keep. Built for big collections: it has been run
-on 100,000+ files.
+Clean up duplicate photos and blurry WhatsApp copies across your folders and external drives — safely, offline, and without touching a terminal.
 
-**It never deletes anything.** Every scan is read-only. You review duplicate groups
-visually in a local offline web UI (or in a CSV), and approving extras only **moves** them
-into a reversible `_duplicates_review` quarantine folder with one-click Undo.
+![photodedupe local web UI comparing an original photo against a smaller WhatsApp copy](docs/web-ui-review.png)
+
+### Download the free desktop app
+
+| Platform | Download |
+|---|---|
+| **Mac** (Apple Silicon) | **[Download for Mac](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-macos-arm64.zip`) |
+| **Windows** (64-bit) | **[Download for Windows](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-windows-x64.zip`) |
+
+Unzip the download and open `photodedupe`. It launches locally and opens right in your web browser.
+
+---
+
+## First time opening an unsigned app
+
+Because this free open-source app is not yet code-signed with a paid developer certificate, your computer will show a one-time warning the first time you open it:
+
+### On Mac
+1. Unzip `photodedupe-macos-arm64.zip` and move `photodedupe.app` to Applications (or keep it on your Desktop).
+2. **Right-click** `photodedupe.app` and click **Open**, then click **Open** in the popup.
+3. If macOS still blocks it (macOS Sequoia+), open **System Settings → Privacy & Security**, scroll down to *photodedupe was blocked*, and click **Open Anyway**.
+
+### On Windows
+1. Right-click `photodedupe-windows-x64.zip` and click **Extract All…**.
+2. Open the extracted `photodedupe` folder and double-click `photodedupe.exe`.
+3. In the blue *Windows protected your PC* popup, click **More info**, then click **Run anyway**.
+
+---
+
+## What it does to your photos (and what it never does)
+
+- **Never deletes a single photo.** Scanning is 100% read-only — your folders are never touched until you review and click **Move to quarantine**.
+- **Reversible quarantine + one-click Undo.** Approved extras are moved into a `_duplicates_review` folder on the same drive they came from, with an immediate log. Click **Undo last move** anytime (even after closing the app) to put every file back in its exact original spot. Every group is guaranteed to keep at least one copy.
+- **Catches exact copies AND smaller WhatsApp copies.** Finds byte-identical duplicates (photos and videos) as well as different-size recompressed photos — like a 4 MB camera photo and a 180 KB WhatsApp forward saved months later (including iPhone `.heic` and rotated portrait photos). *(Near-duplicate matching covers photos; videos are matched byte-for-byte.)*
+- **Explains why it picked each keeper.** Prefers the copy with camera date/details, then the larger file, then one not inside `WhatsApp` / `Telegram` / `Downloads` / `Cache`, then one filed in a named album over `DCIM` / `Camera Roll` / `Screenshots`, then the older file. You can swap any photo with **Keep this instead**, skip any group, or use the double-confirmed bulk choice (**Keep all originals** or **Keep all smaller / compressed copies**).
+- **Resumable across huge drives.** Built for 100,000+ files across 1, 2, 3, or more folders and external drives. Pause or unplug a drive anytime and click **Resume** later.
+- **Optional Settings drawer.** Good defaults work out of the box; click **Settings** in the top bar anytime to adjust photo similarity (`Strict 4` / `Balanced 7` / `Loose 10`), USB vs. SSD drive speed, or switch to exact-copies-only.
+
+---
+
+## 100% offline and private
+
+- **Zero cloud uploads, zero AI/LLM APIs, zero tracking.** Everything runs on your own computer.
+- The local web UI listens only on your machine (`127.0.0.1`) with a private per-session token.
+- Your scan database, thumbnails, logs, and quarantine manifests stay strictly on your machine.
+
+---
 
 ## How it started
 
-photodedupe began on **2 July 2026** with a very ordinary problem: an old drive full of
-family photos that needed formatting, and no idea which of its files already existed
-on the laptop. Years of phone backups, WhatsApp forwards and "just in case" copies meant
-the same picture could exist five times under five names.
+photodedupe began on **2 July 2026** with an ordinary problem: an old drive full of family photos that needed formatting, and no idea which files already existed on the laptop. Years of phone backups, WhatsApp forwards, and "just in case" copies meant the same picture existed five times under five names.
 
-The first version was written over two days to answer one question: *what would I lose
-if I wiped this drive?* It compared about 103,000 files across the two locations, and
-copied off only what truly existed nowhere else. Pointed at a single "organised" backup
-folder of 11,000 files afterwards, it found **10 GB** of duplicates, about a third of
-them near copies that a byte-for-byte checker would have missed.
+The first version compared ~103,000 files across two locations and found **10 GB** of duplicates inside an already "organised" backup folder — about a third of them smaller recompressed copies a byte-for-byte checker missed. The rule from day one: **a tool like this should never be the one that deletes your photos.** It recommends; you decide.
 
-The rule from day one: **a tool like this should never be the one that deletes your
-photos.** It recommends; you decide.
+---
 
-It's shared here because almost everyone has this problem, and it's a long way from
-finished. That's where you come in.
+## Prefer the terminal?
 
-## What it finds
+You can still install and run everything from Python (3.11+) — or grab the original command-line-only release at **[v1.0.0](https://github.com/prathamplaystore/photo-dedupe/releases/tag/v1.0.0)**.
 
-- **Exact duplicates:** byte-identical files, by SHA-256. A cheap size + quick-hash
-  prefilter means most files never need a full read.
-- **Near duplicates (including different-size WhatsApp copies):** the same picture with
-  different bytes, file sizes, or dates — such as a 4 MB camera original and a 180 KB
-  WhatsApp-recompressed copy saved months later (including rotated portrait photos). Found
-  by perceptual hash (default sensitivity `7`; configurable `Strict 4 / Balanced 7 / Loose 10`
-  in Settings or `--max-distance`).
-- **Which copy to keep:** per group it prefers the copy with EXIF data, then the larger
-  file, then one *not* in a `WhatsApp` / `Telegram` / `Downloads` / `Cache` folder, then
-  one you filed into a named folder over one still in `DCIM` / `Camera Roll` /
-  `Screenshots`, then the older one. (Or swap any group — or choose **Keep all smaller /
-  compressed copies** with a double confirmation.)
-- **Reversible quarantine & undo:** approved copies move into `_duplicates_review` on the
-  same drive they came from, with an immediate log so Undo puts every file back.
-
-Everything lives in one SQLite file, so every step is resumable: unplug the drive, put
-the laptop to sleep, rerun the command (or click Resume) and it carries on where it stopped.
-
-## Quick start: Local Web UI (Mac & Windows)
-
-### Option A — Download (no terminal needed)
-
-Download `photodedupe-macos-arm64.zip` (Apple Silicon Mac) or `photodedupe-windows-x64.zip`
-(Windows) from [GitHub Releases](https://github.com/prathamplaystore/photo-dedupe/releases),
-unzip it, and open `photodedupe`. It launches 100% locally in your web browser.
-
-Because these open-source builds are unsigned, your OS shows a one-time warning on first launch:
-- **macOS:** Right-click `photodedupe.app` → **Open** → **Open** (on newer macOS, also check
-  *System Settings → Privacy & Security → Open Anyway*).
-- **Windows:** In the SmartScreen popup, click **More info** → **Run anyway**.
-
-### Option B — Install with Python
-
-Python 3.11 or newer.
+### Install with Python
 
 ```bash
 pip install git+https://github.com/prathamplaystore/photo-dedupe
-photodedupe ui
+photodedupe ui          # launches the local web UI in your browser
+photodedupe --help      # see all CLI subcommands
 ```
 
-This brings Pillow, pillow-heif (iPhone `.heic`), and imagehash with it. For video metadata, install
-[ffmpeg](https://ffmpeg.org/) so `ffprobe` is on your PATH; without it videos are still
-matched byte-for-byte, just without dates and durations.
+This installs Pillow, `pillow-heif` (iPhone `.heic`), and `imagehash`. For video dates and durations, install [ffmpeg](https://ffmpeg.org/) so `ffprobe` is on your `PATH`; without it, videos are still matched byte-for-byte.
 
-## Use from the command line
+### CLI pipeline
 
-Run the steps in order (or use `photodedupe ui` to run them all with visual review). Each
-command reads and updates `dedupe.sqlite` (change it with `--db`).
+Run the steps in order. Each reads and updates `dedupe.sqlite` (change it with `--db`):
 
 ```bash
-# 1. Inventory both drives (or pass only --drive-a for a single folder)
+# 1. Inventory one or more folders (pass only --drive-a for a single folder)
 photodedupe scan --drive-a "E:\Photos" --drive-b "F:\Backup" --label-a laptop --label-b external
 
 # 2. Exact duplicates
@@ -91,7 +89,7 @@ photodedupe metadata
 # 4. Near duplicates (default max-distance: 7; use 4 for strict or 10 for loose)
 photodedupe phash
 
-# 5. The review report, biggest wins first
+# 5. Review report, biggest wins first
 photodedupe report --out report.csv
 
 # 6. Move approved duplicates to _duplicates_review (never deletes)
@@ -102,46 +100,14 @@ photodedupe apply --exact-only             # or --report report.csv / UI approva
 photodedupe apply --undo
 ```
 
-Add `-v` to see progress logs in the console. Full logs are always written next to the
-database. `--workers` tunes parallelism; reading from USB drives is usually the
-bottleneck, so more workers don't always help.
+### Extra scripts (from a cloned repo)
 
-### The report
+- `scripts/name_size_match.py`: groups files by filename + size with no hashing, for a quick first look.
+- `scripts/backup_unique_d.py`: before formatting a drive, copies off every file that has no identical copy on the other drive (run `scan` and `hash` first).
 
-One row per duplicate group, sorted by space you'd get back:
+---
 
-| column | meaning |
-|---|---|
-| `match_type` | `exact` or `near` |
-| `file_count`, `wasted_bytes` | copies in the group, space held by the extras |
-| `min_distance`, `max_distance` | pHash distance for near matches (0 = visually identical) |
-| `cross_drive` | whether the copies are on different drives |
-| `recommended_keep`, `recommended_remove` | the suggestion; it's yours to override |
-| `all_paths` | every file in the group |
-
-Each file appears in at most one place to remove. Byte-identical copies are settled in
-their `exact` row; a `near` row then compares the kept copy against visually similar,
-*different* files, so the rows never contradict each other.
-
-Open the report in a spreadsheet (or launch `photodedupe ui` for side-by-side thumbnail
-review), check the groups, and run `photodedupe apply` (or click **Move to quarantine** in
-the UI) to move approved extras into `_duplicates_review` with full Undo support.
-
-## Extra scripts
-
-- `scripts/name_size_match.py`: groups files by filename + size with no hashing, for a
-  quick first look.
-- `scripts/backup_unique_d.py`: before formatting a drive, copies off every file that has
-  no identical copy on the other drive. Needs `scan` and `hash` first.
-
-Both take `--help`.
-
-## Privacy
-
-The database, logs and reports contain your file names and folder paths. They stay on
-your machine. The `.gitignore` keeps them out of git, so don't force-add them.
-
-## Develop
+## Develop & contribute
 
 ```bash
 git clone https://github.com/prathamplaystore/photo-dedupe
@@ -151,24 +117,7 @@ python -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-The design and the reasoning behind it are in [dedupe_spec.md](dedupe_spec.md).
-
-## Help make it better
-
-Contributions are very welcome, from a typo fix to a whole new phase. Good places to start:
-
-- **`apply` command:** move the duplicates you've approved into a quarantine folder, with
-  a log so every move can be undone (designed in the spec, not built yet).
-- **HTML report with thumbnails:** a CSV of 5,000 groups is hard to eyeball.
-- **macOS and Linux:** it was built and tested on Windows. Reports from other systems,
-  and fixes, are especially useful.
-- **Live Photos:** handle the `.heic` + `.mov` pairs iPhones create.
-- **Video near-duplicates:** today only images get perceptual hashing.
-- **Speed:** better defaults for USB and network drives.
-
-Open an issue to discuss an idea or report a bug, or send a pull request. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the short version of how. If you used photodedupe
-on your own collection, an issue saying how many files and how it went helps too.
+Design notes live in [dedupe_spec.md](dedupe_spec.md) and `docs/sdlc/`. Contributions, bug reports, and macOS/Linux feedback are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

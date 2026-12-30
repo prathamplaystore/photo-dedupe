@@ -167,12 +167,15 @@
     const roots = data.scan_roots || [];
     if (!state.foldersHydrated) {
       state.foldersHydrated = true;
-      if (roots.length > 0) {
-        state.folders = roots.map((r) => r.path || "");
-      } else {
-        state.folders = [""];
+      const userAlreadyTyped = state.folders.some((f) => (f || "").trim().length > 0);
+      if (!userAlreadyTyped) {
+        if (roots.length > 0) {
+          state.folders = roots.map((r) => r.path || "");
+        } else {
+          state.folders = [""];
+        }
+        renderFolderList();
       }
-      renderFolderList();
     }
 
     const counts = data.counts || {};
@@ -271,10 +274,15 @@
 
   async function pickFolderAt(idx) {
     setInlineError("step1-error", "");
+    const beforeLen = state.folders.length;
     try {
       const res = await api("POST", "/api/pick-folder", {});
       if (res.path) {
-        state.folders[idx] = res.path;
+        if (idx < state.folders.length && state.folders.length === beforeLen) {
+          state.folders[idx] = res.path;
+        } else if (state.folders.length < MAX_FOLDERS) {
+          state.folders.push(res.path);
+        }
         renderFolderList();
       } else if (res.unsupported) {
         setInlineError(

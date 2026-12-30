@@ -909,5 +909,13 @@ def test_undo_recovers_interrupted_moving_row_and_checks_size(tmp_path):
         assert undo_res2["fully_undone"] is False
         assert not src2.exists()
         assert dest2.is_file()
+
+        # A second Undo retry MUST still refuse the size-mismatched file!
+        undo_res2_retry = quarantine.undo_batch(conn, batch_id=b2)
+        assert undo_res2_retry["restored"] == 0
+        assert undo_res2_retry["conflicts"] == 1
+        assert undo_res2_retry["fully_undone"] is False
+        assert not src2.exists()
+        assert dest2.is_file()
     finally:
         conn.close()
