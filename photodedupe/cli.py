@@ -28,6 +28,7 @@ from . import (
     phashphase,
     quarantine,
     reportphase,
+    ui_server,
 )
 from .db import open_db
 from .logconfig import setup_logging
@@ -174,6 +175,27 @@ def build_parser() -> argparse.ArgumentParser:
         help="print what would move without touching any files",
     )
     ap.set_defaults(func=cmd_apply)
+
+    # --- ui (local browser UI + API server) ---
+    ui = sub.add_parser("ui", help="launch the local web UI in your browser")
+    _add_db_arg(ui)
+    ui.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="port on 127.0.0.1 to bind (default: 0 for auto)",
+    )
+    ui.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="do not automatically open the web browser",
+    )
+    ui.add_argument(
+        "--pick-folder",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    ui.set_defaults(func=cmd_ui)
 
     return parser
 
@@ -460,6 +482,30 @@ def cmd_apply(args: argparse.Namespace) -> int:
     print(
         f"\nNothing was deleted. To restore everything, run:\n  photodedupe apply --db {args.db} --undo"
     )
+    return 0
+
+
+def cmd_ui(args: argparse.Namespace) -> int:
+    if args.pick_folder:
+        return ui_server.run_tk_folder_picker()
+
+    log_path = setup_logging(args.db, verbose=args.verbose)
+    handle = ui_server.create_server(
+        args.db,
+        host="127.0.0.1",
+        port=args.port,
+        open_browser=not args.no_browser,
+    )
+    print(f"Photo Dedupe UI running at: {handle.url}")
+    print(f"Database: {args.db}")
+    print(f"Log: {log_path}")
+    print("Press Ctrl+C to stop.")
+    try:
+        handle.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping Photo Dedupe UI...")
+    finally:
+        handle.close()
     return 0
 
 

@@ -153,7 +153,14 @@ def run(
                 if len(batch) >= BATCH_SIZE:
                     flush()
             if on_progress is not None:
-                on_progress({"phase": "phash", "done": processed, "total": total})
+                on_progress(
+                    {
+                        "phase": "phash",
+                        "done": processed,
+                        "total": total,
+                        "errors": stats.errors,
+                    }
+                )
     flush()
     bar.close()
     return stats

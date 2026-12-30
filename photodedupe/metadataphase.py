@@ -145,7 +145,14 @@ def _run_image_pass(
                 if len(batch) >= BATCH_SIZE:
                     flush()
             if on_progress is not None:
-                on_progress({"phase": "metadata-images", "done": processed, "total": total})
+                on_progress(
+                    {
+                        "phase": "metadata-images",
+                        "done": processed,
+                        "total": total,
+                        "errors": unreadable,
+                    }
+                )
     flush()
     bar.close()
     return written, unreadable, cancelled
@@ -202,7 +209,14 @@ def _run_video_pass(
                 if len(batch) >= BATCH_SIZE:
                     flush()
             if on_progress is not None:
-                on_progress({"phase": "metadata-video", "done": processed, "total": total})
+                on_progress(
+                    {
+                        "phase": "metadata-video",
+                        "done": processed,
+                        "total": total,
+                        "errors": unreadable,
+                    }
+                )
     flush()
     bar.close()
     return written, unreadable, cancelled

@@ -149,7 +149,7 @@ def _run_pass(
                 if len(batch) >= BATCH_SIZE:
                     flush()
             if on_progress is not None:
-                on_progress({"phase": desc, "done": processed, "total": total})
+                on_progress({"phase": desc, "done": processed, "total": total, "errors": errors})
     flush()
     bar.close()
     return written, errors, cancelled

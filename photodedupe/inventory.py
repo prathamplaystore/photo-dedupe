@@ -248,10 +248,16 @@ def run(
             bar.update(1)
             if len(batch) >= batch_size:
                 flush()
-                if on_progress is not None:
-                    on_progress(
-                        {"phase": "scan", "done": stats.seen, "total": None, "drive_label": label}
-                    )
+            if on_progress is not None and (stats.seen % 64 == 0 or len(batch) == 0):
+                on_progress(
+                    {
+                        "phase": "scan",
+                        "done": stats.seen,
+                        "total": None,
+                        "drive_label": label,
+                        "errors": stats.dir_errors + stats.file_errors,
+                    }
+                )
             if _wait_if_paused(pause_event, cancel_event, flush):
                 stats.cancelled = True
                 break
@@ -284,7 +290,15 @@ def run(
         conn.commit()
 
         if on_progress is not None:
-            on_progress({"phase": "scan", "done": stats.seen, "total": None, "drive_label": label})
+            on_progress(
+                {
+                    "phase": "scan",
+                    "done": stats.seen,
+                    "total": None,
+                    "drive_label": label,
+                    "errors": stats.dir_errors + stats.file_errors,
+                }
+            )
 
         if stats.cancelled:
             break
