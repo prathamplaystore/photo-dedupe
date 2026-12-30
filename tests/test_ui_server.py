@@ -715,3 +715,108 @@ def test_ui_launcher_handles_none_stdio_and_smoke_test(monkeypatch: pytest.Monke
 
     # Run the built-in HEIC + localhost UI smoke test directly.
     assert ui_launcher.main(["--smoke-test"]) == 0
+
+
+def test_check_regressions_folder_switch_paused_apply_skip_bulk_and_ui_tweaks(
+    tmp_path: Path,
+) -> None:
+    """Verify fixes for folder switching, paused apply 409, skipped exact bulk, and UI tweaks."""
+    db_path = tmp_path / "dedupe.sqlite"
+    folder_a = tmp_path / "FolderA"
+    folder_b = tmp_path / "FolderB"
+
+    a1 = folder_a / "a1.jpg"
+    a2 = folder_a / "a2.jpg"
+    _make_rich_jpeg(a1, size=(320, 240), seed=0)
+    shutil.copy2(a1, a2)
+
+    b1 = folder_b / "b1.jpg"
+    b2 = folder_b / "b2.jpg"
+    _make_rich_jpeg(b1, size=(320, 240), seed=2)
+    shutil.copy2(b1, b2)
+
+    with ui_server.create_server(db_path) as handle:
+        port = handle.port
+        auth = {"X-Session-Token": handle.token}
+
+        # 1. Scan FolderA + FolderB, then switch to FolderB only -> FolderA must be pruned!
+        status, _, _ = _request(
+            port,
+            "POST",
+            "/api/scan/start",
+            body={
+                "drives": [
+                    {"label": "drive_a", "path": str(folder_a)},
+                    {"label": "drive_b", "path": str(folder_b)},
+                ]
+            },
+            headers=auth,
+        )
+        assert status == 200
+        assert handle.runner.wait(timeout=15.0)
+
+        status, _, _ = _request(
+            port,
+            "POST",
+            "/api/scan/start",
+            body={"drives": [{"label": "drive_a", "path": str(folder_b)}]},
+            headers=auth,
+        )
+        assert status == 200
+        assert handle.runner.wait(timeout=15.0)
+
+        status, _, raw = _request(port, "GET", "/api/state", headers=auth)
+        assert status == 200
+        st = json.loads(raw)
+        assert st["counts"]["files"] == 2
+        assert len(st["scan_roots"]) == 1
+        assert st["scan_roots"][0]["path"] == str(folder_b.resolve())
+
+        # 2. Skip exact group, then run bulk exact approve -> skipped group MUST stay skipped!
+        status, _, raw = _request(port, "GET", "/api/groups?filter=exact", headers=auth)
+        gkey = json.loads(raw)["groups"][0]["group_key"]
+        status, _, _ = _request(
+            port,
+            "POST",
+            f"/api/groups/{gkey}/decision",
+            body={"status": "skipped"},
+            headers=auth,
+        )
+        assert status == 200
+
+        status, _, raw = _request(
+            port,
+            "POST",
+            "/api/groups/bulk",
+            body={"match_type": "exact", "action": "approve"},
+            headers=auth,
+        )
+        assert status == 200
+        assert json.loads(raw)["approved_groups"] == 0
+
+        # 3. Apply and undo must return 409 Conflict when runner is paused/disconnected!
+        missing = tmp_path / "UnpluggedDrive"
+        status, _, _ = _request(
+            port,
+            "POST",
+            "/api/scan/start",
+            body={"drives": [{"label": "drive_a", "path": str(missing)}]},
+            headers=auth,
+        )
+        assert status == 200
+        status, _, _ = _request(port, "POST", "/api/quarantine/apply", body={}, headers=auth)
+        assert status == 409
+        status, _, _ = _request(port, "POST", "/api/quarantine/undo", body={}, headers=auth)
+        assert status == 409
+
+    # 4. Verify UI tweaks & pagination/undo hooks in ui_assets.
+    assets = ui_server.assets_dir()
+    html = (assets / "index.html").read_text(encoding="utf-8")
+    js = (assets / "app.js").read_text(encoding="utf-8")
+    css = (assets / "styles.css").read_text(encoding="utf-8")
+    assert "Finalize →" in html
+    assert "btn-soft-primary" in html and ".btn-soft-primary" in css
+    assert 'id="quarantine-pref-confirm"' not in html
+    assert 'id="last-batch-banner"' in html
+    assert "activeUndoBatch" in js
+    assert "jumpToGroupIndex" in js

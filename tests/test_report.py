@@ -52,21 +52,31 @@ def test_report_never_removes_a_file_another_row_keeps(overlap_db):
 
 
 def test_report_lists_exact_copies_once_and_near_copy_against_the_keeper(overlap_db):
+    """Every file must appear in strictly ONE report row (even when exact keeper wins near row)."""
     rows = reportphase.build_report(overlap_db)
-    by_type = {r["match_type"]: r for r in rows}
-    assert sorted(r["match_type"] for r in rows) == ["exact", "near"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["match_type"] == "near"
+    assert row["file_count"] == 4
 
-    exact = by_type["exact"]
-    assert exact["file_count"] == 3
+    # Hard rule: no file path appears in more than one report row.
+    all_seen = [p for r in rows for p in r["all_paths"]]
+    assert len(all_seen) == len(set(all_seen))
 
-    near = by_type["near"]
-    assert near["file_count"] == 2
-    assert {_name(p) for p in near["all_paths"]} == {
-        _name(exact["recommended_keep"]),
+    # The two absorbed byte-identical copies are tagged is_exact_remove=True;
+    # the recompressed WhatsApp copy is tagged is_exact_remove=False.
+    members = row["members"]
+    exact_sub = [m for m in members if m["is_exact_remove"]]
+    assert len(exact_sub) == 2
+    assert {_name(p) for p in row["all_paths"]} == {
+        "photo.jpg",
+        "photo copy.jpg",
+        "holiday.jpg",
         "IMG-WA0001.jpg",
     }
-    assert [_name(p) for p in near["recommended_remove"]] == ["IMG-WA0001.jpg"]
-    assert near["wasted_bytes"] == os.path.getsize(near["recommended_remove"][0])
+    assert "IMG-WA0001.jpg" in {_name(p) for p in row["recommended_remove"]}
+    expected_wasted = sum(os.path.getsize(p) for p in row["recommended_remove"])
+    assert row["wasted_bytes"] == expected_wasted
 
 
 def test_exact_set_beaten_by_better_version_folds_into_one_near_row(tmp_path):

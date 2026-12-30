@@ -19,7 +19,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import reportphase
+from . import db, reportphase
 
 log = logging.getLogger("photodedupe.quarantine")
 
@@ -275,18 +275,37 @@ def _append_manifest_row(
     dest_path: str,
     size_bytes: int,
     status: str,
-) -> None:
-    os.makedirs(quarantine_root, exist_ok=True)
-    manifest_path = os.path.join(quarantine_root, MANIFEST_FILENAME)
-    needs_header = not os.path.exists(manifest_path) or os.path.getsize(manifest_path) == 0
-    with open(manifest_path, "a", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
-        if needs_header:
-            writer.writerow(MANIFEST_HEADER)
-        writer.writerow(
-            [timestamp, batch_id, group_key, source_path, dest_path, size_bytes, status]
-        )
-        fh.flush()
+) -> str | None:
+    """Append one row to ``applied_log.csv``, falling back if locked (e.g. Excel).
+
+    Returns a warning message if the primary manifest could not be written,
+    never raising ``OSError`` so an already-moved file's SQLite ledger stays intact.
+    """
+    row = [timestamp, batch_id, group_key, source_path, dest_path, size_bytes, status]
+    candidates = [
+        os.path.join(quarantine_root, MANIFEST_FILENAME),
+        os.path.join(quarantine_root, f"applied_log_batch_{batch_id}.csv"),
+    ]
+    last_exc: OSError | None = None
+    for idx, manifest_path in enumerate(candidates):
+        try:
+            os.makedirs(quarantine_root, exist_ok=True)
+            needs_header = not os.path.exists(manifest_path) or os.path.getsize(manifest_path) == 0
+            with open(manifest_path, "a", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh)
+                if needs_header:
+                    writer.writerow(MANIFEST_HEADER)
+                writer.writerow(row)
+                fh.flush()
+            if idx > 0:
+                return f"Primary applied_log.csv was locked; logged to {os.path.basename(manifest_path)}."
+            return None
+        except OSError as exc:
+            last_exc = exc
+            log.warning("could not write manifest %s: %s", manifest_path, exc)
+    return (
+        f"Could not write CSV manifest ({last_exc}); undo history is still saved in the database."
+    )
 
 
 def _parse_members_json(raw: str | None) -> list[dict]:
@@ -332,6 +351,7 @@ def _extract_group_from_report_row(
     *,
     decision_keep_path: str | None = None,
     exact_only: bool = False,
+    max_distance: int | None = None,
 ) -> dict | None:
     """Build a raw planned group entry from a ``report`` row (or None if skipped)."""
     match_type = row["match_type"] or "exact"
@@ -348,7 +368,11 @@ def _extract_group_from_report_row(
 
     if exact_only:
         if match_type == "exact":
-            keep_path = row["recommended_keep"] or ""
+            keep_path = (
+                decision_keep_path
+                if (decision_keep_path and decision_keep_path in member_paths)
+                else (row["recommended_keep"] or "")
+            )
             if members:
                 remove_paths = [p for p in member_paths if p != keep_path]
             else:
@@ -366,10 +390,16 @@ def _extract_group_from_report_row(
 
         # For near rows in exact_only mode, only include exact copies absorbed
         # into the near row (never unreviewed near-duplicate comparisons).
-        absorbed_exact = [m["path"] for m in members if m.get("is_exact_remove")]
+        keep_path = (
+            decision_keep_path
+            if (decision_keep_path and decision_keep_path in member_paths)
+            else (row["recommended_keep"] or "")
+        )
+        absorbed_exact = [
+            m["path"] for m in members if m.get("is_exact_remove") and m["path"] != keep_path
+        ]
         if not absorbed_exact:
             return None
-        keep_path = row["recommended_keep"] or ""
         return {
             "group_key": row["group_key"] or reportphase.compute_group_key(member_paths),
             "match_type": "exact",
@@ -381,9 +411,18 @@ def _extract_group_from_report_row(
 
     # Approved mode: honor decision_keep_path if set and valid in members.
     rec_keep = row["recommended_keep"] or ""
+    swapped = bool(
+        decision_keep_path and decision_keep_path in member_paths and decision_keep_path != rec_keep
+    )
     if decision_keep_path and decision_keep_path in member_paths:
         keep_path = decision_keep_path
-        remove_paths = [p for p in member_paths if p != keep_path]
+        if match_type == "near" and swapped and members and max_distance is not None:
+            # Re-verify pHash distance directly against the newly chosen keeper
+            # so chained photos beyond max_distance are never marked for removal.
+            verified = reportphase.filter_removals_by_distance(members, keep_path, max_distance)
+            remove_paths = [m["path"] for m in verified]
+        else:
+            remove_paths = [p for p in member_paths if p != keep_path]
     else:
         keep_path = rec_keep
         if members:
@@ -435,6 +474,9 @@ def plan_quarantine(
     raw_groups: list[dict] = []
     skipped_groups = 0
 
+    settings = db.get_settings(conn)
+    max_distance = settings["similarity_distance"]
+
     if mode == "approved":
         total_report_groups = conn.execute("SELECT COUNT(*) FROM report").fetchone()[0]
         rows = conn.execute(
@@ -446,7 +488,10 @@ def plan_quarantine(
         ).fetchall()
         for r in rows:
             entry = _extract_group_from_report_row(
-                r, decision_keep_path=r["decision_keep_path"], exact_only=False
+                r,
+                decision_keep_path=r["decision_keep_path"],
+                exact_only=False,
+                max_distance=max_distance,
             )
             if entry is not None:
                 raw_groups.append(entry)
@@ -454,10 +499,21 @@ def plan_quarantine(
 
     elif mode == "exact_only":
         rows = conn.execute(
-            "SELECT * FROM report ORDER BY wasted_bytes DESC, group_id ASC"
+            "SELECT r.*, d.status AS decision_status, d.keep_path AS decision_keep_path "
+            "FROM report r "
+            "LEFT JOIN group_decisions d ON d.group_key = r.group_key "
+            "ORDER BY r.wasted_bytes DESC, r.group_id ASC"
         ).fetchall()
         for r in rows:
-            entry = _extract_group_from_report_row(r, exact_only=True)
+            if r["decision_status"] == "skipped":
+                skipped_groups += 1
+                continue
+            entry = _extract_group_from_report_row(
+                r,
+                decision_keep_path=r["decision_keep_path"],
+                exact_only=True,
+                max_distance=max_distance,
+            )
             if entry is not None:
                 raw_groups.append(entry)
             else:
@@ -563,6 +619,14 @@ def plan_quarantine(
                 "remove_paths": remove_paths,
                 "exact_count": g_exact_count,
                 "similar_count": g_similar_count,
+                "member_stats": {
+                    p: {
+                        "drive_label": m.get("drive_label") or "",
+                        "size_bytes": m.get("size_bytes"),
+                        "mtime": m.get("mtime"),
+                    }
+                    for p, m in member_by_path.items()
+                },
             }
         )
 
@@ -594,8 +658,8 @@ def apply_quarantine(
     """Safely quarantine planned duplicate files into ``_duplicates_review/``."""
     plan = plan_quarantine(conn, mode=mode, report_csv=report_csv)
 
-    all_remove_paths = {p for g in plan["groups"] for p in g["remove_paths"]}
-    file_meta = _lookup_file_meta(conn, all_remove_paths)
+    all_paths = {p for g in plan["groups"] for p in [g["keep_path"], *g["remove_paths"]] if p}
+    file_meta = _lookup_file_meta(conn, all_paths)
 
     batch_id: int | None = None
     moved = 0
@@ -604,6 +668,7 @@ def apply_quarantine(
     errors = 0
     total_bytes = 0
     used_quarantine_roots: set[str] = set()
+    manifest_warnings: list[str] = []
     details: list[dict] = []
     seen_dry_run_paths: set[str] = set()
 
@@ -611,6 +676,7 @@ def apply_quarantine(
         group_key = group["group_key"]
         keep_path = group["keep_path"]
         remove_paths = group["remove_paths"]
+        member_stats = group.get("member_stats") or {}
 
         # Safety check 1a: keeper must not appear in remove_paths.
         abs_keep = os.path.abspath(keep_path) if keep_path else ""
@@ -633,7 +699,7 @@ def apply_quarantine(
                 )
             continue
 
-        # Safety check 1b: keeper must exist on disk so at least one copy survives.
+        # Safety check 1b: keeper must exist on disk and match its reviewed snapshot.
         if not keep_path or not os.path.isfile(keep_path):
             log.warning(
                 "skipping group %s: keeper is missing on disk (%s)",
@@ -652,6 +718,38 @@ def apply_quarantine(
                     }
                 )
             continue
+
+        keep_recorded = member_stats.get(keep_path) or file_meta.get(keep_path)
+        if keep_recorded is not None:
+            try:
+                kst = os.stat(keep_path)
+            except OSError:
+                kst = None
+            k_rec_size = keep_recorded.get("size_bytes")
+            k_rec_mtime = keep_recorded.get("mtime")
+            k_changed = kst is None or (
+                (k_rec_size is not None and kst.st_size != k_rec_size)
+                or (
+                    k_rec_mtime is not None
+                    and abs(kst.st_mtime - k_rec_mtime) > MTIME_TOLERANCE_SECONDS
+                )
+            )
+            if k_changed:
+                log.warning(
+                    "skipping group %s: keeper %s changed since review", group_key, keep_path
+                )
+                for src in remove_paths:
+                    skipped += 1
+                    details.append(
+                        {
+                            "group_key": group_key,
+                            "source_path": src,
+                            "dest_path": None,
+                            "size_bytes": 0,
+                            "status": "skipped_modified_keeper",
+                        }
+                    )
+                continue
 
         for src in remove_paths:
             # Safety check 2a: source must still exist on disk (idempotent double-apply).
@@ -736,7 +834,9 @@ def apply_quarantine(
                 )
                 continue
 
-            recorded = file_meta.get(src)
+            # Prefer the reviewed members_json snapshot over current `files` so a
+            # partial rescan after replacing a file cannot bypass modification checks.
+            recorded = member_stats.get(src) or file_meta.get(src)
             if recorded is not None:
                 rec_size = recorded.get("size_bytes")
                 rec_mtime = recorded.get("mtime")
@@ -800,10 +900,35 @@ def apply_quarantine(
                 )
                 continue
 
+            ts = _utc_now_iso()
+            if batch_id is None:
+                cur = conn.execute(
+                    "INSERT INTO quarantine_batches "
+                    "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
+                    "VALUES (?, ?, ?, ?, NULL)",
+                    (ts, q_root, 0, 0),
+                )
+                batch_id = cur.lastrowid
+
+            # Log move intent in SQLite BEFORE moving so crashes never lose history.
+            move_cur = conn.execute(
+                "INSERT INTO quarantine_moves "
+                "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
+                "VALUES (?, ?, ?, ?, ?, 'moving', NULL)",
+                (batch_id, group_key, src, dest, st.st_size),
+            )
+            move_id = move_cur.lastrowid
+            conn.commit()
+
             try:
                 actual_dest = _move_without_overwrite(src, dest, allow_rename=True)
             except OSError as exc:
                 log.warning("failed to move %s -> %s: %s", src, dest, exc)
+                conn.execute(
+                    "UPDATE quarantine_moves SET status = 'error', error = ? WHERE id = ?",
+                    (str(exc), move_id),
+                )
+                conn.commit()
                 errors += 1
                 details.append(
                     {
@@ -817,27 +942,15 @@ def apply_quarantine(
                 )
                 continue
 
-            ts = _utc_now_iso()
             used_quarantine_roots.add(q_root)
             moved += 1
             total_bytes += st.st_size
 
-            if batch_id is None:
-                cur = conn.execute(
-                    "INSERT INTO quarantine_batches "
-                    "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
-                    "VALUES (?, ?, ?, ?, NULL)",
-                    (ts, q_root, 0, 0),
-                )
-                batch_id = cur.lastrowid
-
-            conn.execute(
-                "INSERT INTO quarantine_moves "
-                "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
-                "VALUES (?, ?, ?, ?, ?, 'moved', NULL)",
-                (batch_id, group_key, src, actual_dest, st.st_size),
-            )
             roots_label = "; ".join(sorted(used_quarantine_roots))
+            conn.execute(
+                "UPDATE quarantine_moves SET dest_path = ?, status = 'moved' WHERE id = ?",
+                (actual_dest, move_id),
+            )
             conn.execute(
                 "UPDATE quarantine_batches "
                 "SET quarantine_root = ?, file_count = ?, total_bytes = ? "
@@ -846,7 +959,7 @@ def apply_quarantine(
             )
             conn.commit()
 
-            _append_manifest_row(
+            warn = _append_manifest_row(
                 q_root,
                 timestamp=ts,
                 batch_id=batch_id,
@@ -856,6 +969,8 @@ def apply_quarantine(
                 size_bytes=st.st_size,
                 status="moved",
             )
+            if warn and warn not in manifest_warnings:
+                manifest_warnings.append(warn)
 
             details.append(
                 {
@@ -867,6 +982,12 @@ def apply_quarantine(
                 }
             )
 
+    if batch_id is not None and moved == 0:
+        conn.execute("DELETE FROM quarantine_moves WHERE batch_id = ?", (batch_id,))
+        conn.execute("DELETE FROM quarantine_batches WHERE batch_id = ?", (batch_id,))
+        conn.commit()
+        batch_id = None
+
     return {
         "batch_id": batch_id,
         "dry_run": dry_run,
@@ -876,6 +997,7 @@ def apply_quarantine(
         "errors": errors,
         "total_bytes": total_bytes,
         "quarantine_roots": sorted(used_quarantine_roots),
+        "manifest_warnings": manifest_warnings,
         "details": details,
     }
 

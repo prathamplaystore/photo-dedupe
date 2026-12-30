@@ -118,6 +118,11 @@ class ScanRunner:
         with self._state_lock:
             return self._state == "running"
 
+    def is_busy(self) -> bool:
+        """True while a scan is active, paused, or waiting on a disconnected drive."""
+        with self._state_lock:
+            return self._state in ("running", "paused", "disconnected")
+
     def _status_unlocked(self) -> dict:
         return {
             "state": self._state,
@@ -425,6 +430,7 @@ class ScanRunner:
                     on_progress=scan_cb,
                     cancel_event=self.cancel_event,
                     pause_event=self.pause_event,
+                    replace_roots=True,
                 ),
             )
             if scan_stats is None:

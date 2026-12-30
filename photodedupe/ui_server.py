@@ -245,6 +245,9 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
     updates: list[tuple[str, str, str, str, float]] = []
     now = time.time()
 
+    settings = db.get_settings(conn)
+    max_distance = settings["similarity_distance"]
+
     for r in rows:
         if r["decision_status"] == "skipped":
             skipped_groups += 1
@@ -253,7 +256,7 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
         if len(members) < 2:
             continue
         keep = reportphase._pick_keep(members, strategy=strategy, match_type="near")
-        others = [m for m in members if m["path"] != keep["path"]]
+        others = reportphase.filter_removals_by_distance(members, keep["path"], max_distance)
         if not others:
             continue
 
@@ -998,7 +1001,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                 try:
                     exact_rows = conn.execute(
                         "SELECT r.group_key, r.recommended_keep, r.wasted_bytes, r.file_count, "
-                        "       d.keep_path AS existing_keep "
+                        "       d.status AS existing_status, d.keep_path AS existing_keep "
                         "FROM report r "
                         "LEFT JOIN group_decisions d ON d.group_key = r.group_key "
                         "WHERE r.match_type = 'exact'"
@@ -1017,6 +1020,8 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
                     if action == "approve":
                         now = time.time()
+                        # Never overwrite groups the user explicitly skipped.
+                        eligible_rows = [r for r in exact_rows if r["existing_status"] != "skipped"]
                         updates = [
                             (
                                 r["group_key"],
@@ -1025,7 +1030,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                                 "exact_bulk",
                                 now,
                             )
-                            for r in exact_rows
+                            for r in eligible_rows
                         ]
                         with conn:
                             conn.executemany(
@@ -1039,11 +1044,16 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                                 "  updated_at = excluded.updated_at",
                                 updates,
                             )
-                        approved_count = len(exact_rows)
-                        quarantine_count = sum(max(0, r["file_count"] - 1) for r in exact_rows)
-                        quarantine_bytes = sum(int(r["wasted_bytes"] or 0) for r in exact_rows)
+                        approved_count = len(eligible_rows)
+                        quarantine_count = sum(max(0, r["file_count"] - 1) for r in eligible_rows)
+                        quarantine_bytes = sum(int(r["wasted_bytes"] or 0) for r in eligible_rows)
                     else:
-                        keys = [(r["group_key"],) for r in exact_rows]
+                        # Only clear approved exact groups; preserve user-skipped groups.
+                        keys = [
+                            (r["group_key"],)
+                            for r in exact_rows
+                            if r["existing_status"] == "approved"
+                        ]
                         with conn:
                             conn.executemany(
                                 "DELETE FROM group_decisions WHERE group_key = ?", keys
@@ -1144,10 +1154,10 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
     def _api_post_quarantine_apply(self) -> None:
         runner = self.server.runner
         with runner.write_lock:
-            if runner.is_running():
+            if runner.is_busy():
                 self._send_json(
                     HTTPStatus.CONFLICT,
-                    {"error": "Cannot move files while a scan is running."},
+                    {"error": "Finish or cancel the active scan before moving files."},
                 )
                 return
 
@@ -1167,10 +1177,10 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
         runner = self.server.runner
         with runner.write_lock:
-            if runner.is_running():
+            if runner.is_busy():
                 self._send_json(
                     HTTPStatus.CONFLICT,
-                    {"error": "Cannot undo quarantine while a scan is running."},
+                    {"error": "Finish or cancel the active scan before undoing quarantine."},
                 )
                 return
 

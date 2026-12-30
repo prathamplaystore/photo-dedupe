@@ -28,12 +28,15 @@
     draftSettings: { similarity_distance: 7, workers: 8, near_matching_enabled: true },
     filter: "all",
     groups: [],
+    pageOffset: 0,
+    pageLimit: 50,
     groupTotal: 0,
     currentIndex: 0,
     quarantinePlan: null,
     quarantineView: "plan", // 'plan' | 'done' | 'undone'
     lastApplyResult: null,
     lastUndoResult: null,
+    activeUndoBatch: null,
     pendingBulkStrategy: null,
     pendingBulkSource: null, // 'review' | 'quarantine'
     pollTimer: null,
@@ -183,6 +186,13 @@
     $("count-all").textContent = String(counts.groups || 0);
     $("count-exact").textContent = String(counts.exact_groups || 0);
     $("count-similar").textContent = String(counts.similar_groups || 0);
+
+    const batch = data.last_batch;
+    if (batch && !batch.undone_at && (batch.file_count || 0) > 0) {
+      state.activeUndoBatch = batch;
+    } else {
+      state.activeUndoBatch = null;
+    }
 
     try {
       state.quarantinePlan = await api("GET", "/api/quarantine/plan");
@@ -353,15 +363,49 @@
 
   // --- Step 3: Focus Card Review --------------------------------------------
 
-  async function loadGroups() {
+  async function loadGroups(targetIndex) {
     await refreshState();
-    const res = await api("GET", `/api/groups?filter=${encodeURIComponent(state.filter)}&offset=0&limit=200`);
-    state.groups = res.groups || [];
+    const desired = typeof targetIndex === "number" ? Math.max(0, targetIndex) : state.currentIndex;
+    const pageStart = Math.floor(desired / state.pageLimit) * state.pageLimit;
+    const res = await api(
+      "GET",
+      `/api/groups?filter=${encodeURIComponent(state.filter)}&offset=${pageStart}&limit=${state.pageLimit}`
+    );
     state.groupTotal = res.total || 0;
-    if (state.currentIndex >= state.groups.length) {
-      state.currentIndex = Math.max(0, state.groups.length - 1);
+    state.pageOffset = pageStart;
+    state.groups = res.groups || [];
+    if (state.groupTotal > 0 && desired >= state.groupTotal) {
+      const clamped = state.groupTotal - 1;
+      const clampedPage = Math.floor(clamped / state.pageLimit) * state.pageLimit;
+      if (clampedPage !== pageStart) {
+        const res2 = await api(
+          "GET",
+          `/api/groups?filter=${encodeURIComponent(state.filter)}&offset=${clampedPage}&limit=${state.pageLimit}`
+        );
+        state.pageOffset = clampedPage;
+        state.groups = res2.groups || [];
+      }
+      state.currentIndex = clamped;
+    } else {
+      state.currentIndex = Math.max(0, desired);
     }
     renderReview();
+  }
+
+  async function jumpToGroupIndex(nextIndex) {
+    if (nextIndex < 0 || nextIndex >= state.groupTotal) return;
+    if (nextIndex < state.pageOffset || nextIndex >= state.pageOffset + state.groups.length) {
+      await loadGroups(nextIndex);
+    } else {
+      state.currentIndex = nextIndex;
+      renderReview();
+    }
+  }
+
+  function currentGroup() {
+    const localIdx = state.currentIndex - state.pageOffset;
+    if (localIdx < 0 || localIdx >= state.groups.length) return null;
+    return state.groups[localIdx];
   }
 
   function renderReview() {
@@ -408,7 +452,8 @@
     $("bulk-keep-originals-btn").classList.toggle("btn-active", activeStrat === "keep_original");
     $("bulk-keep-smaller-btn").classList.toggle("btn-active", activeStrat === "keep_smaller");
 
-    const hasFiltered = state.groups.length > 0;
+    const g = currentGroup();
+    const hasFiltered = Boolean(g && state.groupTotal > 0);
     $("focus-stage").classList.toggle("hidden", !hasFiltered);
     $("filter-empty-note").classList.toggle("hidden", hasFiltered);
     if (!hasFiltered) {
@@ -418,13 +463,12 @@
       return;
     }
 
-    const g = state.groups[state.currentIndex];
-    $("group-counter").textContent = `Group ${state.currentIndex + 1} of ${state.groups.length}`;
+    $("group-counter").textContent = `Group ${state.currentIndex + 1} of ${state.groupTotal}`;
     $("prev-group-btn").disabled = state.currentIndex === 0;
     $("footer-prev-btn").disabled = state.currentIndex === 0;
-    $("next-group-btn").disabled = state.currentIndex >= state.groups.length - 1;
+    $("next-group-btn").disabled = state.currentIndex >= state.groupTotal - 1;
     $("footer-next-btn").textContent =
-      state.currentIndex >= state.groups.length - 1 ? "Approve & review plan →" : "Approve & next →";
+      state.currentIndex >= state.groupTotal - 1 ? "Approve & finalize →" : "Approve & next →";
 
     const keeper = g.members.find((m) => m.is_selected_keep) || g.members[0];
     $("group-title").textContent = keeper ? keeper.filename : `Group ${g.group_id}`;
@@ -512,22 +556,21 @@
   }
 
   async function saveCurrentGroupDecision(status, advance) {
-    const g = state.groups[state.currentIndex];
+    const g = currentGroup();
     if (!g) return;
     await api("POST", `/api/groups/${encodeURIComponent(g.group_key)}/decision`, {
       status,
       keep_path: g.selected_keep,
     });
     if (advance) {
-      if (state.currentIndex < state.groups.length - 1) {
-        state.currentIndex += 1;
-        await loadGroups();
+      if (state.currentIndex < state.groupTotal - 1) {
+        await loadGroups(state.currentIndex + 1);
       } else {
         await refreshState();
         goToStep(4);
       }
     } else {
-      await loadGroups();
+      await loadGroups(state.currentIndex);
     }
   }
 
@@ -610,6 +653,18 @@
     $("quarantine-done-view").classList.toggle("hidden", state.quarantineView !== "done");
     $("quarantine-undone-view").classList.toggle("hidden", state.quarantineView !== "undone");
 
+    const undoBatch = state.activeUndoBatch;
+    const showLastBatch = Boolean(undoBatch && state.quarantineView === "plan");
+    $("last-batch-banner").classList.toggle("hidden", !showLastBatch);
+    if (showLastBatch) {
+      const n = undoBatch.file_count || 0;
+      const word = n === 1 ? "copy" : "copies";
+      $("last-batch-title").textContent =
+        `Last quarantine batch (#${undoBatch.batch_id}): ${n} ${word} (${formatBytes(undoBatch.total_bytes || 0)})`;
+      $("last-batch-sub").textContent =
+        `Saved in ${undoBatch.quarantine_root} — Undo anytime even after refreshing or restarting.`;
+    }
+
     const plan = state.quarantinePlan;
     if (state.quarantineView === "plan" && plan) {
       const b = plan.breakdown || {};
@@ -624,15 +679,12 @@
       $("plan-dest-path").textContent = roots.length ? roots.join(" · ") : "Inside each source drive";
       $("move-to-quarantine-btn").disabled = copies === 0;
 
-      const hasSimilar = (b.similar_groups || 0) > 0;
-      $("quarantine-pref-confirm").classList.toggle("hidden", !hasSimilar);
       const strat = plan.similar_strategy;
-      $("confirm-keep-original").classList.toggle("active", strat === "keep_original");
-      $("confirm-keep-smaller").classList.toggle("active", strat === "keep_smaller");
-
       const similarDesc =
         strat === "keep_smaller"
           ? `Keep smaller copies · Move ${b.similar_files || 0} originals to <span class="mono">_duplicates_review</span>`
+          : strat === "custom"
+          ? `Custom per-group picks · Move ${b.similar_files || 0} to <span class="mono">_duplicates_review</span>`
           : `Keep originals · Move ${b.similar_files || 0} smaller copies to <span class="mono">_duplicates_review</span>`;
 
       $("plan-table-body").innerHTML = `
@@ -659,11 +711,41 @@
 
     if (state.quarantineView === "done" && state.lastApplyResult) {
       const r = state.lastApplyResult;
-      const word = r.moved === 1 ? "copy" : "copies";
-      $("confirm-message").innerHTML =
-        `Moved ${r.moved} ${word} to <span class="mono">_duplicates_review</span> (${formatBytes(r.total_bytes)} freed). Nothing was deleted — click Undo anytime to put them back.`;
-      $("open-quarantine-btn").disabled = !r.batch_id;
-      $("undo-move-btn").disabled = !r.batch_id;
+      const icon = $("confirm-icon");
+      const heading = $("confirm-heading");
+      const warnings = r.manifest_warnings || [];
+      const hasMoved = (r.moved || 0) > 0;
+      icon.classList.toggle("confirm-ok", hasMoved && !r.errors);
+      icon.classList.toggle("confirm-warn", !hasMoved || Boolean(r.errors));
+      icon.textContent = hasMoved && !r.errors ? "✓" : "!";
+
+      if (!hasMoved) {
+        heading.textContent = "No files were moved";
+        const parts = [];
+        if (r.skipped) parts.push(`${r.skipped} skipped (already moved, modified, or missing keeper)`);
+        if (r.errors) parts.push(`${r.errors} could not be moved`);
+        $("confirm-message").textContent =
+          (parts.length ? parts.join(" · ") + ". " : "") + "Your photos were left untouched.";
+        $("open-quarantine-btn").classList.add("hidden");
+        $("undo-move-btn").classList.add("hidden");
+        $("done-back-review-btn").classList.remove("hidden");
+      } else {
+        const word = r.moved === 1 ? "copy" : "copies";
+        heading.textContent = r.errors
+          ? "Moved copies with some warnings"
+          : "Copies safely moved to quarantine";
+        let extra = "";
+        if (r.skipped) extra += ` ${r.skipped} skipped safely.`;
+        if (r.errors) extra += ` ${r.errors} could not be moved.`;
+        if (warnings.length) extra += ` ${escapeHtml(warnings[0])}`;
+        $("confirm-message").innerHTML =
+          `Moved ${r.moved} ${word} to <span class="mono">_duplicates_review</span> (${formatBytes(r.total_bytes)} freed). Nothing was deleted — click Undo anytime to put them back.${extra}`;
+        $("open-quarantine-btn").classList.remove("hidden");
+        $("undo-move-btn").classList.remove("hidden");
+        $("done-back-review-btn").classList.add("hidden");
+        $("open-quarantine-btn").disabled = !r.batch_id;
+        $("undo-move-btn").disabled = !r.batch_id;
+      }
     }
 
     if (state.quarantineView === "undone" && state.lastUndoResult) {
@@ -694,8 +776,12 @@
     }
   }
 
-  async function undoQuarantine() {
-    const batchId = state.lastApplyResult ? state.lastApplyResult.batch_id : null;
+  async function undoQuarantine(explicitBatchId) {
+    const batchId =
+      explicitBatchId ||
+      (state.lastApplyResult && state.lastApplyResult.batch_id) ||
+      (state.activeUndoBatch && state.activeUndoBatch.batch_id) ||
+      null;
     try {
       const res = await api("POST", "/api/quarantine/undo", batchId ? { batch_id: batchId } : {});
       state.lastUndoResult = res;
@@ -703,21 +789,29 @@
       await refreshState();
       renderQuarantine();
     } catch (err) {
+      setInlineError("step4-error", err.message);
       const toast = $("quarantine-toast");
       toast.textContent = err.message;
       toast.classList.remove("hidden");
     }
   }
 
-  async function openQuarantineFolder() {
-    const batchId = state.lastApplyResult ? state.lastApplyResult.batch_id : null;
+  async function openQuarantineFolder(explicitBatchId) {
+    const batchId =
+      explicitBatchId ||
+      (state.lastApplyResult && state.lastApplyResult.batch_id) ||
+      (state.activeUndoBatch && state.activeUndoBatch.batch_id) ||
+      null;
     if (!batchId) return;
     try {
       const res = await api("POST", "/api/open-folder", { batch_id: batchId });
+      showGlobalBanner(`Opened ${res.opened}`);
+      setTimeout(() => showGlobalBanner(""), 3500);
       const toast = $("quarantine-toast");
       toast.textContent = `Opened ${res.opened}`;
       toast.classList.remove("hidden");
     } catch (err) {
+      setInlineError("step4-error", err.message);
       const toast = $("quarantine-toast");
       toast.textContent = err.message;
       toast.classList.remove("hidden");
@@ -813,32 +907,17 @@
     });
   });
 
-  $("prev-group-btn").addEventListener("click", () => {
-    if (state.currentIndex > 0) {
-      state.currentIndex -= 1;
-      renderReview();
-    }
-  });
-  $("footer-prev-btn").addEventListener("click", () => {
-    if (state.currentIndex > 0) {
-      state.currentIndex -= 1;
-      renderReview();
-    }
-  });
-  $("next-group-btn").addEventListener("click", () => {
-    if (state.currentIndex < state.groups.length - 1) {
-      state.currentIndex += 1;
-      renderReview();
-    }
-  });
+  $("prev-group-btn").addEventListener("click", () => jumpToGroupIndex(state.currentIndex - 1));
+  $("footer-prev-btn").addEventListener("click", () => jumpToGroupIndex(state.currentIndex - 1));
+  $("next-group-btn").addEventListener("click", () => jumpToGroupIndex(state.currentIndex + 1));
   $("footer-next-btn").addEventListener("click", () => saveCurrentGroupDecision("approved", true));
   $("approve-group-btn").addEventListener("click", () => {
-    const g = state.groups[state.currentIndex];
+    const g = currentGroup();
     if (!g) return;
     saveCurrentGroupDecision(g.decision_status === "approved" ? "pending" : "approved", false);
   });
   $("skip-group-btn").addEventListener("click", () => {
-    const g = state.groups[state.currentIndex];
+    const g = currentGroup();
     if (!g) return;
     saveCurrentGroupDecision(g.decision_status === "skipped" ? "pending" : "skipped", false);
   });
@@ -849,15 +928,11 @@
       state.quarantinePlan && state.quarantinePlan.breakdown ? state.quarantinePlan.breakdown.exact_groups : 0;
     const action = counts.exact_groups > 0 && approvedExact >= counts.exact_groups ? "clear" : "approve";
     await api("POST", "/api/groups/bulk", { match_type: "exact", action });
-    await loadGroups();
+    await loadGroups(state.currentIndex);
   });
 
   document.querySelectorAll("[data-similar-action]").forEach((btn) => {
     btn.addEventListener("click", () => openSimilarConfirmModal(btn.dataset.similarAction, "review"));
-  });
-
-  document.querySelectorAll("[data-quarantine-action]").forEach((btn) => {
-    btn.addEventListener("click", () => openSimilarConfirmModal(btn.dataset.quarantineAction, "quarantine"));
   });
 
   $("modal-cancel-btn").addEventListener("click", closeConfirmModal);
@@ -872,9 +947,19 @@
   });
   $("empty-pick-again-btn").addEventListener("click", () => goToStep(1));
   $("back-to-review-btn").addEventListener("click", () => goToStep(3));
+  $("done-back-review-btn").addEventListener("click", () => {
+    state.quarantineView = "plan";
+    goToStep(3);
+  });
   $("move-to-quarantine-btn").addEventListener("click", applyQuarantine);
-  $("open-quarantine-btn").addEventListener("click", openQuarantineFolder);
-  $("undo-move-btn").addEventListener("click", undoQuarantine);
+  $("open-quarantine-btn").addEventListener("click", () => openQuarantineFolder());
+  $("undo-move-btn").addEventListener("click", () => undoQuarantine());
+  $("banner-open-quarantine-btn").addEventListener("click", () =>
+    openQuarantineFolder(state.activeUndoBatch && state.activeUndoBatch.batch_id)
+  );
+  $("banner-undo-move-btn").addEventListener("click", () =>
+    undoQuarantine(state.activeUndoBatch && state.activeUndoBatch.batch_id)
+  );
   $("after-undo-review-btn").addEventListener("click", () => {
     state.quarantineView = "plan";
     goToStep(3);
@@ -933,11 +1018,9 @@
     if (state.step === 3 && $("confirm-modal").classList.contains("hidden") && $("settings-drawer").classList.contains("hidden")) {
       if (e.target && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
       if (e.key === "ArrowLeft" && state.currentIndex > 0) {
-        state.currentIndex -= 1;
-        renderReview();
-      } else if (e.key === "ArrowRight" && state.currentIndex < state.groups.length - 1) {
-        state.currentIndex += 1;
-        renderReview();
+        jumpToGroupIndex(state.currentIndex - 1);
+      } else if (e.key === "ArrowRight" && state.currentIndex < state.groupTotal - 1) {
+        jumpToGroupIndex(state.currentIndex + 1);
       }
     }
   });

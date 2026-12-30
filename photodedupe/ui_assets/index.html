@@ -38,7 +38,7 @@
           </button>
           <span class="step-arrow" aria-hidden="true">›</span>
           <button type="button" class="step-btn" data-step="4">
-            <span class="step-num">4</span> Quarantine
+            <span class="step-num">4</span> Finalize
           </button>
         </nav>
 
@@ -248,7 +248,7 @@
               <div class="why-note" id="group-why-note"></div>
               <div class="btn-row">
                 <button type="button" class="btn btn-secondary btn-sm" id="footer-prev-btn">← Previous</button>
-                <button type="button" class="btn btn-primary btn-sm" id="footer-next-btn">Approve &amp; next →</button>
+                <button type="button" class="btn btn-soft-primary btn-sm" id="footer-next-btn">Approve &amp; next →</button>
               </div>
             </div>
           </div>
@@ -260,12 +260,23 @@
         </div>
       </section>
 
-      <!-- STEP 4: QUARANTINE & UNDO -->
-      <section class="screen" id="screen-4" aria-label="Step 4: Quarantine and Undo">
+      <!-- STEP 4: FINALIZE (QUARANTINE & UNDO) -->
+      <section class="screen" id="screen-4" aria-label="Step 4: Finalize">
+        <div class="last-batch-card hidden" id="last-batch-banner" role="region" aria-label="Last quarantine batch">
+          <div>
+            <div class="last-batch-title" id="last-batch-title">Previous quarantine batch available to undo</div>
+            <div class="muted-sub" id="last-batch-sub"></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="banner-open-quarantine-btn">Open quarantine folder</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="banner-undo-move-btn">Undo last move</button>
+          </div>
+        </div>
+
         <div id="quarantine-plan-view">
           <div class="screen-intro">
-            <h1>Review your quarantine plan</h1>
-            <p>Approved copies move safely into <span class="mono">_duplicates_review</span> on the same drive. You can inspect them later or undo in one click.</p>
+            <h1>Finalize your quarantine plan</h1>
+            <p>Review what you approved in Step 3. Copies move safely into <span class="mono">_duplicates_review</span> on the same drive, and you can undo in one click.</p>
           </div>
 
           <div class="summary-grid">
@@ -283,29 +294,6 @@
               <div class="stat-label">Quarantine folder</div>
               <div class="stat-value stat-mono">_duplicates_review</div>
               <div class="stat-sub" id="plan-dest-path">On each source drive</div>
-            </div>
-          </div>
-
-          <div class="pref-confirm-box hidden" id="quarantine-pref-confirm">
-            <div class="pref-confirm-head">Confirm choice for smaller &amp; similar photos before moving</div>
-            <div class="pref-confirm-sub">
-              Pick which version stays in your folders. Changing this asks for a quick double-check before anything moves:
-            </div>
-            <div class="pref-choice-grid" role="group" aria-label="Confirm keep preference before quarantine">
-              <button type="button" class="mode-card" id="confirm-keep-original" data-quarantine-action="keep_original">
-                <span class="radio-dot" aria-hidden="true"></span>
-                <div>
-                  <div class="mode-title">Keep all originals · Recommended</div>
-                  <div class="mode-desc">Keeps larger original photos with camera dates; moves smaller/compressed copies to quarantine.</div>
-                </div>
-              </button>
-              <button type="button" class="mode-card" id="confirm-keep-smaller" data-quarantine-action="keep_smaller">
-                <span class="radio-dot" aria-hidden="true"></span>
-                <div>
-                  <div class="mode-title">Keep all smaller / compressed copies</div>
-                  <div class="mode-desc">Keeps smaller copies to free more space; moves larger originals to quarantine (reversible with Undo).</div>
-                </div>
-              </button>
             </div>
           </div>
 
@@ -341,12 +329,13 @@
 
         <div id="quarantine-done-view" class="hidden">
           <div class="confirm-box">
-            <div class="confirm-icon confirm-ok" aria-hidden="true">✓</div>
-            <h2>Copies safely moved to quarantine</h2>
+            <div class="confirm-icon confirm-ok" id="confirm-icon" aria-hidden="true">✓</div>
+            <h2 id="confirm-heading">Copies safely moved to quarantine</h2>
             <p id="confirm-message"></p>
             <div class="confirm-actions">
               <button type="button" class="btn btn-primary" id="open-quarantine-btn">Open quarantine folder</button>
               <button type="button" class="btn btn-secondary" id="undo-move-btn">Undo last move</button>
+              <button type="button" class="btn btn-secondary hidden" id="done-back-review-btn">← Back to review</button>
             </div>
             <div class="toast-note hidden" id="quarantine-toast"></div>
           </div>
@@ -378,7 +367,7 @@
         <span class="sticky-stat" id="sticky-count">0 copies approved to quarantine</span>
         <span class="sticky-sub" id="sticky-space">0 B to free · Nothing deleted</span>
       </div>
-      <button type="button" class="btn btn-primary" id="go-quarantine-plan-btn" disabled>Review quarantine plan →</button>
+      <button type="button" class="btn btn-primary" id="go-quarantine-plan-btn" disabled>Finalize →</button>
     </div>
   </div>
 

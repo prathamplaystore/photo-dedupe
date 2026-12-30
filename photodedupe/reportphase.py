@@ -210,6 +210,7 @@ def _serialize_members(
                 "exif_camera": m["exif_camera"],
                 "exif_gps": m["exif_gps"],
                 "media_duration": m["media_duration"],
+                "phash": m.get("phash"),
                 "has_exif": m["has_exif"],
                 "is_keep": is_keep,
                 "is_exact_remove": m["path"] in exact_remove_paths,
@@ -261,6 +262,29 @@ def _phash_distance(a: dict, b: dict) -> int | None:
         return (int(pa, 16) ^ int(pb, 16)).bit_count()
     except ValueError:
         return None
+
+
+def filter_removals_by_distance(
+    members: list[dict],
+    keep_path: str,
+    max_distance: int | None,
+) -> list[dict]:
+    """Return non-keeper members whose pHash distance to *keep_path* is within *max_distance*.
+
+    Used when swapping the keeper of a ``near`` group so chained photos farther
+    than *max_distance* from the newly chosen keeper are never marked for removal.
+    """
+    keeper = next((m for m in members if m.get("path") == keep_path), None)
+    others = [m for m in members if m.get("path") != keep_path]
+    if keeper is None or max_distance is None:
+        return others
+    verified: list[dict] = []
+    for m in others:
+        d = _phash_distance(keeper, m)
+        if d is not None and d > max_distance:
+            continue
+        verified.append(m)
+    return verified
 
 
 def build_report(
@@ -382,11 +406,14 @@ def build_report(
             continue
         absorbed_any = False
         dist_map: dict[str, int] = row["_dist_map"]
-        for p in list(row["recommended_remove"]):
+        # Absorb ANY exact row whose keeper appears in this near group (whether
+        # as recommended_keep OR recommended_remove) so every file appears in
+        # strictly one report row and keeper swaps never contradict another row.
+        for p in [row["recommended_keep"], *list(row["recommended_remove"])]:
             absorbed = exact_rows.pop(p, None)
             if absorbed:
                 absorbed_any = True
-                p_dist = dist_map.get(p)
+                p_dist = 0 if p == row["recommended_keep"] else dist_map.get(p)
                 for extra_p in absorbed["recommended_remove"]:
                     if p_dist is not None:
                         dist_map[extra_p] = p_dist

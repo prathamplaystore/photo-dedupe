@@ -668,3 +668,184 @@ def test_cli_apply_rejects_conflicting_flags(tmp_path, capsys):
     rc = cli.main(["apply", "--db", db_path, "--exact-only", "--report", "r.csv"])
     assert rc == 2
     assert "not both" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# 7. Check-pass regressions: snapshot verification, skips, swap distance, locked CSV
+# ---------------------------------------------------------------------------
+
+
+def test_apply_checks_reviewed_members_json_snapshot_not_rescan_files_table(tmp_path):
+    """Replacing a file + partial rescan must NOT bypass modification check against reviewed report."""
+    fx = _make_mixed_fixture(tmp_path)
+    conn = fx["conn"]
+    try:
+        exact_row = conn.execute("SELECT * FROM report WHERE match_type = 'exact'").fetchone()
+        conn.execute(
+            "INSERT INTO group_decisions (group_key, status, keep_path, strategy, updated_at) "
+            "VALUES (?, 'approved', ?, 'manual', 1.0)",
+            (exact_row["group_key"], exact_row["recommended_keep"]),
+        )
+        conn.commit()
+
+        # Replace the duplicate file with a brand new unique photo, then run ONLY inventory
+        # (simulating a partial/paused rescan that updated `files` without rebuilding `report`).
+        fx["dup_exact"].write_bytes(b"brand-new-unique-family-photo-content-xyz" * 20)
+        inventory.run(conn, [("drive_a", fx["drive_a"])], show_progress=False)
+
+        res = quarantine.apply_quarantine(conn, mode="approved")
+        assert res["moved"] == 0
+        assert any(d["status"] == "skipped_modified" for d in res["details"])
+        assert fx["dup_exact"].is_file()
+    finally:
+        conn.close()
+
+
+def test_apply_skips_group_when_keeper_modified_since_review(tmp_path):
+    fx = _make_mixed_fixture(tmp_path)
+    conn = fx["conn"]
+    try:
+        exact_row = conn.execute("SELECT * FROM report WHERE match_type = 'exact'").fetchone()
+        conn.execute(
+            "INSERT INTO group_decisions (group_key, status, keep_path, strategy, updated_at) "
+            "VALUES (?, 'approved', ?, 'manual', 1.0)",
+            (exact_row["group_key"], exact_row["recommended_keep"]),
+        )
+        conn.commit()
+
+        fx["orig_exact"].write_bytes(b"overwritten-keeper" * 50)
+        res = quarantine.apply_quarantine(conn, mode="approved")
+        assert res["moved"] == 0
+        assert any(d["status"] == "skipped_modified_keeper" for d in res["details"])
+        assert fx["dup_exact"].is_file()
+    finally:
+        conn.close()
+
+
+def test_exact_only_respects_skipped_groups_and_manual_keeper(tmp_path):
+    fx = _make_mixed_fixture(tmp_path)
+    conn = fx["conn"]
+    try:
+        exact_row = conn.execute("SELECT * FROM report WHERE match_type = 'exact'").fetchone()
+        # Mark exact group skipped -> exact_only must leave both copies untouched.
+        conn.execute(
+            "INSERT INTO group_decisions (group_key, status, keep_path, strategy, updated_at) "
+            "VALUES (?, 'skipped', ?, 'manual', 1.0)",
+            (exact_row["group_key"], exact_row["recommended_keep"]),
+        )
+        conn.commit()
+        res_skip = quarantine.apply_quarantine(conn, mode="exact_only")
+        assert res_skip["moved"] == 0
+        assert fx["orig_exact"].is_file() and fx["dup_exact"].is_file()
+
+        # Swap keeper manually and un-skip -> exact_only honors the manual keeper!
+        swapped_keep = str(fx["dup_exact"].resolve())
+        conn.execute(
+            "UPDATE group_decisions SET status = 'approved', keep_path = ? WHERE group_key = ?",
+            (swapped_keep, exact_row["group_key"]),
+        )
+        conn.commit()
+        res_swap = quarantine.apply_quarantine(conn, mode="exact_only")
+        assert res_swap["moved"] == 1
+        assert fx["dup_exact"].is_file()
+        assert not fx["orig_exact"].exists()
+    finally:
+        conn.close()
+
+
+def test_keeper_swap_rechecks_phash_distance_against_new_keeper(tmp_path):
+    """If A is close to B (dist 5) and A is close to C (dist 5) but B vs C is dist 10 (>7),
+    swapping the keeper to B must NOT mark C for removal."""
+    import json
+
+    conn = open_db(tmp_path / "swap.sqlite")
+    try:
+        p_a = tmp_path / "a.jpg"
+        p_b = tmp_path / "b.jpg"
+        p_c = tmp_path / "c.jpg"
+        for p in (p_a, p_b, p_c):
+            p.write_bytes(b"img-bytes-12345")
+        st_a, st_b, st_c = p_a.stat(), p_b.stat(), p_c.stat()
+
+        # pHash hex values: A = 0x0, B = 0x001F (dist 5 from A), C = 0x03E0 (dist 5 from A, 10 from B)
+        members = [
+            {
+                "id": 1,
+                "path": str(p_a),
+                "drive_label": "drive_a",
+                "size_bytes": st_a.st_size,
+                "mtime": st_a.st_mtime,
+                "phash": "0000000000000000",
+                "is_keep": True,
+                "is_exact_remove": False,
+            },
+            {
+                "id": 2,
+                "path": str(p_b),
+                "drive_label": "drive_a",
+                "size_bytes": st_b.st_size,
+                "mtime": st_b.st_mtime,
+                "phash": "000000000000001f",
+                "is_keep": False,
+                "is_exact_remove": False,
+            },
+            {
+                "id": 3,
+                "path": str(p_c),
+                "drive_label": "drive_a",
+                "size_bytes": st_c.st_size,
+                "mtime": st_c.st_mtime,
+                "phash": "00000000000003e0",
+                "is_keep": False,
+                "is_exact_remove": False,
+            },
+        ]
+        gkey = reportphase.compute_group_key([str(p_a), str(p_b), str(p_c)])
+        conn.execute(
+            "INSERT INTO report (group_id, group_key, match_type, file_count, size_bytes, "
+            "wasted_bytes, min_distance, max_distance, cross_drive, recommended_keep, "
+            "recommended_remove, all_paths, keeper_reasons_json, members_json) "
+            "VALUES (1, ?, 'near', 3, 15, 30, 5, 5, 0, ?, ?, ?, '[]', ?)",
+            (gkey, str(p_a), f"{p_b} | {p_c}", f"{p_a} | {p_b} | {p_c}", json.dumps(members)),
+        )
+        # User swaps keeper to B (dist to A = 5 <= 7, dist to C = 10 > 7).
+        conn.execute(
+            "INSERT INTO group_decisions (group_key, status, keep_path, strategy, updated_at) "
+            "VALUES (?, 'approved', ?, 'manual', 1.0)",
+            (gkey, str(p_b)),
+        )
+        conn.commit()
+
+        plan = quarantine.plan_quarantine(conn, mode="approved")
+        assert len(plan["groups"]) == 1
+        assert plan["groups"][0]["keep_path"] == str(p_b)
+        # Only A (dist 5) is removed; C (dist 10 > 7) is protected!
+        assert plan["groups"][0]["remove_paths"] == [str(p_a)]
+    finally:
+        conn.close()
+
+
+def test_locked_applied_log_csv_falls_back_without_aborting_apply(tmp_path, monkeypatch):
+    """If applied_log.csv is locked (e.g. open in Excel), apply logs to fallback CSV and succeeds."""
+    import builtins
+
+    fx = _make_mixed_fixture(tmp_path)
+    conn = fx["conn"]
+    try:
+        real_open = builtins.open
+
+        def locked_manifest_open(file, mode="r", *args, **kwargs):
+            if str(file).endswith("applied_log.csv") and "a" in mode:
+                raise PermissionError("locked by Excel")
+            return real_open(file, mode, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "open", locked_manifest_open)
+        res = quarantine.apply_quarantine(conn, mode="exact_only")
+        assert res["moved"] == 1
+        assert res["errors"] == 0
+        assert res["batch_id"] is not None
+        assert res["manifest_warnings"]
+        fallback = Path(res["quarantine_roots"][0]) / f"applied_log_batch_{res['batch_id']}.csv"
+        assert fallback.is_file()
+    finally:
+        conn.close()

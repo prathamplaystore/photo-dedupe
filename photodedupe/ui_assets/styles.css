@@ -303,6 +303,18 @@ html, body {
   color: var(--primary);
 }
 
+.btn-soft-primary {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-soft-primary:hover:not(:disabled) {
+  background: #DBEAFE;
+  border-color: var(--primary-hover);
+  color: var(--primary-hover);
+}
+
 .btn-link {
   appearance: none;
   background: none;
@@ -1176,6 +1188,31 @@ html, body {
   background: var(--keep-bg);
   border-color: var(--keep-border);
   color: var(--keep-fg);
+}
+
+.confirm-warn {
+  background: var(--quarantine-bg);
+  border-color: var(--quarantine-border);
+  color: var(--quarantine-fg);
+}
+
+.last-batch-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: var(--primary-tint);
+  border: 1px solid #BFDBFE;
+  border-radius: var(--radius-card);
+}
+
+.last-batch-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text-primary);
 }
 
 .confirm-box h2 {

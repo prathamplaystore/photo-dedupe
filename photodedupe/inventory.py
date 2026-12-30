@@ -180,6 +180,7 @@ def run(
     on_progress: Callable[[dict], None] | None = None,
     cancel_event: threading.Event | None = None,
     pause_event: threading.Event | None = None,
+    replace_roots: bool = False,
 ) -> InventoryStats:
     """Inventory every drive in *drives* into the ``files`` table.
 
@@ -203,12 +204,36 @@ def run(
         conn.commit()
         batch.clear()
 
-    for label, root in drives:
+    drive_list = [(label, os.path.abspath(os.fspath(root))) for label, root in drives]
+    active_labels = [label for label, _ in drive_list]
+    active_roots = [root_str for _, root_str in drive_list]
+    all_roots_exist = bool(drive_list) and all(Path(r).exists() for _, r in drive_list)
+
+    if replace_roots and all_roots_exist:
+        # Remove files & scan_roots from previously scanned folders that are no
+        # longer part of this selection so old folders never leak into Review.
+        stale_files = conn.execute("SELECT id, path FROM files").fetchall()
+        drop_ids = [
+            (r["id"],)
+            for r in stale_files
+            if not any(_is_under_root(r["path"], root_str) for root_str in active_roots)
+        ]
+        placeholders = ",".join("?" * len(active_labels))
+        with conn:
+            conn.execute(
+                f"DELETE FROM scan_roots WHERE drive_label NOT IN ({placeholders})",
+                active_labels,
+            )
+            if drop_ids:
+                conn.executemany("DELETE FROM files WHERE id = ?", drop_ids)
+                conn.execute("DELETE FROM report")
+                stats.pruned += len(drop_ids)
+
+    for label, root_str in drive_list:
         if _wait_if_paused(pause_event, cancel_event, flush):
             stats.cancelled = True
             break
 
-        root_str = os.path.abspath(os.fspath(root))
         root_path = Path(root_str)
         if not root_path.exists():
             log.warning("drive root does not exist, skipping: %s (%s)", root_path, label)
