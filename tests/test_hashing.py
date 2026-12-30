@@ -65,7 +65,10 @@ def dupe_db(tmp_path):
 
     conn = open_db(tmp_path / "db.sqlite")
     inventory.run(conn, [("drive_a", a), ("drive_b", b)], show_progress=False)
-    return conn
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def test_quick_only_leaves_status_scanned(dupe_db):
@@ -116,3 +119,43 @@ def test_hash_is_resumable(dupe_db):
     assert stats2.quick_hashed == 0  # nothing left to quick-hash
     assert stats2.full_hashed == 4
     assert len(hashphase.duplicate_groups(dupe_db, exact=True)) == 1
+
+
+def test_duplicate_groups_preserves_pipe_in_paths(tmp_path):
+    """Filenames containing '|' (valid on macOS/Linux) must never split or corrupt."""
+    conn = open_db(tmp_path / "pipe.sqlite")
+    try:
+        p1 = "/Volumes/DriveA/Trips | 2024/beach|01.jpg"
+        p2 = "/Volumes/DriveB/Backup | 2024/beach|02.jpg"
+        conn.executemany(
+            "INSERT INTO files (drive_label, path, size_bytes, mtime, ext, "
+            "quick_hash, full_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                ("drive_a", p1, 5000, 100.0, ".jpg", "qh1", "fh1", "hashed"),
+                ("drive_b", p2, 5000, 200.0, ".jpg", "qh1", "fh1", "hashed"),
+            ],
+        )
+        conn.commit()
+
+        exact = hashphase.duplicate_groups(conn, exact=True)
+        assert len(exact) == 1
+        assert exact[0]["count"] == 2
+        assert exact[0]["paths"] == [p1, p2]
+        assert exact[0]["cross_drive"] is True
+
+        quick = hashphase.duplicate_groups(conn, exact=False)
+        assert len(quick) == 1
+        assert quick[0]["paths"] == [p1, p2]
+    finally:
+        conn.close()
+
+
+def test_cancelled_hash_does_not_promote_status(dupe_db):
+    import threading
+
+    cancel = threading.Event()
+    cancel.set()
+    stats = hashphase.run(dupe_db, show_progress=False, cancel_event=cancel)
+    assert stats.cancelled is True
+    statuses = {r["status"] for r in dupe_db.execute("SELECT status FROM files")}
+    assert statuses == {"scanned"}

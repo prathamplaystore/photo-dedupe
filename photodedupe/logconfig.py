@@ -19,6 +19,11 @@ def setup_logging(db_path: str | Path, verbose: bool = False) -> Path:
 
     logger = logging.getLogger("photodedupe")
     logger.setLevel(logging.DEBUG)
+    for h in list(logger.handlers):
+        try:
+            h.close()
+        except Exception:
+            pass
     logger.handlers.clear()  # idempotent if called twice in one process
 
     fmt = logging.Formatter(

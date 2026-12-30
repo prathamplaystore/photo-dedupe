@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Iterable, Iterator
+import threading
+import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +34,23 @@ log = logging.getLogger("photodedupe.inventory")
 # Rows buffered before an executemany/commit. Per-row commits are a major
 # bottleneck at this scale (spec); batching keeps the writer busy.
 BATCH_SIZE = 1000
+
+# System, NAS, and quarantine directories skipped during inventory (exact
+# lowercase directory name match).
+SKIP_DIR_NAMES: frozenset[str] = frozenset(
+    {
+        ".spotlight-v100",
+        ".trashes",
+        ".fseventsd",
+        "$recycle.bin",
+        "system volume information",
+        "@eadir",
+        ".appledouble",
+        "_duplicates_review",
+    }
+)
+
+_IS_JUNCTION = getattr(os.path, "isjunction", lambda _path: False)
 
 # The condition "this file changed on disk since we last saw it". IS NOT is
 # null-safe (NULL != NULL would be unknown, not true). ``files.*`` is the
@@ -55,6 +74,7 @@ ON CONFLICT(path) DO UPDATE SET
     exif_datetime  = CASE WHEN {_CHANGED} THEN NULL ELSE files.exif_datetime END,
     exif_camera    = CASE WHEN {_CHANGED} THEN NULL ELSE files.exif_camera END,
     exif_gps       = CASE WHEN {_CHANGED} THEN NULL ELSE files.exif_gps END,
+    exif_checked   = CASE WHEN {_CHANGED} THEN 0 ELSE files.exif_checked END,
     media_duration = CASE WHEN {_CHANGED} THEN NULL ELSE files.media_duration END,
     phash          = CASE WHEN {_CHANGED} THEN NULL ELSE files.phash END,
     status         = CASE WHEN {_CHANGED} THEN 'scanned' ELSE files.status END
@@ -68,25 +88,57 @@ class InventoryStats:
     seen: int = 0  # media files found on disk and upserted
     dir_errors: int = 0  # directories we couldn't read
     file_errors: int = 0  # files we couldn't stat
+    pruned: int = 0  # stale rows removed for files no longer on disk
+    cancelled: bool = False
     per_drive: dict[str, int] = field(default_factory=dict)
 
     def bump_drive(self, label: str) -> None:
         self.per_drive[label] = self.per_drive.get(label, 0) + 1
 
 
+def _wait_if_paused(
+    pause_event: threading.Event | None,
+    cancel_event: threading.Event | None,
+    on_before_wait: Callable[[], None] | None = None,
+) -> bool:
+    """Wait while *pause_event* is set. Returns True if cancelled."""
+    if pause_event is not None and pause_event.is_set():
+        if on_before_wait is not None:
+            on_before_wait()
+        while pause_event.is_set():
+            if cancel_event is not None and cancel_event.is_set():
+                return True
+            time.sleep(0.05)
+    return bool(cancel_event is not None and cancel_event.is_set())
+
+
+def _is_under_root(path: str, root: str) -> bool:
+    p = os.path.normcase(os.path.abspath(path))
+    r = os.path.normcase(os.path.abspath(root))
+    if r.endswith(os.sep):
+        return p.startswith(r)
+    return p == r or p.startswith(r + os.sep)
+
+
 def iter_media_files(
-    root: str | Path, stats: InventoryStats | None = None
+    root: str | Path,
+    stats: InventoryStats | None = None,
+    *,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
 ) -> Iterator[tuple[str, int, float, str]]:
     """Yield ``(path, size_bytes, mtime, ext)`` for media files under *root*.
 
     Uses an explicit ``os.scandir`` stack (cheaper than ``os.walk`` on huge
-    trees, and lets us swallow per-entry errors). Symlinks are skipped to avoid
-    loops and double-counting. Errors are logged and skipped — a single
-    unreadable dir or file must never abort a multi-hour scan. If *stats* is
-    given, directory/file errors are tallied on it.
+    trees, and lets us swallow per-entry errors). Symlinks, Windows junctions,
+    macOS AppleDouble ``._*`` files, and system/quarantine directories are
+    skipped. Errors are logged and skipped — a single unreadable dir or file
+    must never abort a multi-hour scan.
     """
-    stack: list[str] = [os.fspath(root)]
+    stack: list[str] = [os.path.abspath(os.fspath(root))]
     while stack:
+        if _wait_if_paused(pause_event, cancel_event):
+            return
         current = stack.pop()
         try:
             scan_it = os.scandir(current)
@@ -97,16 +149,22 @@ def iter_media_files(
             continue
         with scan_it:
             for entry in scan_it:
+                if cancel_event is not None and cancel_event.is_set():
+                    return
                 try:
-                    if entry.is_symlink():
+                    if entry.is_symlink() or _IS_JUNCTION(entry.path):
                         continue
                     if entry.is_dir(follow_symlinks=False):
-                        stack.append(entry.path)
+                        if entry.name.lower() in SKIP_DIR_NAMES:
+                            continue
+                        stack.append(os.path.abspath(entry.path))
                     elif entry.is_file(follow_symlinks=False):
+                        if entry.name.startswith("._"):
+                            continue
                         ext = os.path.splitext(entry.name)[1].lower()
                         if ext in MEDIA_EXTENSIONS:
                             st = entry.stat(follow_symlinks=False)
-                            yield entry.path, st.st_size, st.st_mtime, ext
+                            yield os.path.abspath(entry.path), st.st_size, st.st_mtime, ext
                 except OSError as exc:
                     log.warning("cannot stat entry %s: %s", entry.path, exc)
                     if stats is not None:
@@ -119,6 +177,9 @@ def run(
     *,
     batch_size: int = BATCH_SIZE,
     show_progress: bool = True,
+    on_progress: Callable[[dict], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
 ) -> InventoryStats:
     """Inventory every drive in *drives* into the ``files`` table.
 
@@ -129,26 +190,50 @@ def run(
     stats = InventoryStats()
     batch: list[dict] = []
 
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS _inventory_seen (path TEXT PRIMARY KEY)")
+
     def flush() -> None:
         if not batch:
             return
         conn.executemany(UPSERT_SQL, batch)
+        conn.executemany(
+            "INSERT OR IGNORE INTO _inventory_seen (path) VALUES (?)",
+            [(b["path"],) for b in batch],
+        )
         conn.commit()
         batch.clear()
 
     for label, root in drives:
-        root = Path(root)
-        if not root.exists():
-            log.warning("drive root does not exist, skipping: %s (%s)", root, label)
+        if _wait_if_paused(pause_event, cancel_event, flush):
+            stats.cancelled = True
+            break
+
+        root_str = os.path.abspath(os.fspath(root))
+        root_path = Path(root_str)
+        if not root_path.exists():
+            log.warning("drive root does not exist, skipping: %s (%s)", root_path, label)
             continue
-        log.info("scanning drive %r at %s", label, root)
+
+        conn.execute(
+            "INSERT INTO scan_roots (drive_label, root_path, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(drive_label) DO UPDATE SET "
+            "root_path = excluded.root_path, updated_at = excluded.updated_at",
+            (label, root_str, time.time()),
+        )
+        conn.execute("DELETE FROM _inventory_seen")
+        conn.commit()
+
+        dir_errors_before = stats.dir_errors
+        log.info("scanning drive %r at %s", label, root_str)
         bar = tqdm(
             desc=f"scan {label}",
             unit="file",
             disable=not show_progress,
             leave=True,
         )
-        for path, size, mtime, ext in iter_media_files(root, stats):
+        for path, size, mtime, ext in iter_media_files(
+            root_str, stats, cancel_event=cancel_event, pause_event=pause_event
+        ):
             batch.append(
                 {
                     "drive_label": label,
@@ -163,7 +248,46 @@ def run(
             bar.update(1)
             if len(batch) >= batch_size:
                 flush()
+                if on_progress is not None:
+                    on_progress(
+                        {"phase": "scan", "done": stats.seen, "total": None, "drive_label": label}
+                    )
+            if _wait_if_paused(pause_event, cancel_event, flush):
+                stats.cancelled = True
+                break
         bar.close()
+        flush()
+
+        if cancel_event is not None and cancel_event.is_set():
+            stats.cancelled = True
+
+        root_dir_errors = stats.dir_errors - dir_errors_before
+        if not stats.cancelled and root_dir_errors == 0 and root_path.exists():
+            stale = conn.execute(
+                "SELECT id, path FROM files "
+                "WHERE drive_label = ? AND path NOT IN (SELECT path FROM _inventory_seen)",
+                (label,),
+            ).fetchall()
+            to_delete = [(r["id"],) for r in stale if _is_under_root(r["path"], root_str)]
+            if to_delete:
+                conn.executemany("DELETE FROM files WHERE id = ?", to_delete)
+                conn.commit()
+                stats.pruned += len(to_delete)
+                log.info(
+                    "pruned %d missing file(s) under %s (%s)",
+                    len(to_delete),
+                    root_str,
+                    label,
+                )
+
+        conn.execute("DELETE FROM _inventory_seen")
+        conn.commit()
+
+        if on_progress is not None:
+            on_progress({"phase": "scan", "done": stats.seen, "total": None, "drive_label": label})
+
+        if stats.cancelled:
+            break
 
     flush()
     log.info(

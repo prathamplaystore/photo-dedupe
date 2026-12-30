@@ -12,12 +12,14 @@ never abort a multi-hour metadata pass.
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
+import os
 import shutil
 import subprocess
 
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, UnidentifiedImageError
 
 from . import imaging  # noqa: F401 -- import for its HEIF-registration side effect
 
@@ -27,6 +29,26 @@ FFPROBE_TIMEOUT = 30  # seconds; guards against a hung read on a flaky network s
 
 _IMAGE_EMPTY = {"exif_datetime": None, "exif_camera": None, "exif_gps": None}
 _VIDEO_EMPTY = {"exif_datetime": None, "media_duration": None}
+
+_DEVICE_ERRNOS = frozenset(
+    e
+    for name in ("ENOENT", "EACCES", "EPERM", "EIO", "ENODEV", "ENXIO", "ESTALE")
+    if (e := getattr(errno, name, None)) is not None
+)
+_DEVICE_WINERRORS = frozenset({2, 3, 5, 21, 55, 64, 1117, 1167, 1617})
+
+
+def _is_access_error(path: str, exc: OSError) -> bool:
+    """Return True if *exc* means the file is missing/unreadable, not corrupt."""
+    if isinstance(exc, UnidentifiedImageError):
+        return False
+    if isinstance(exc, (FileNotFoundError, PermissionError)):
+        return True
+    if exc.errno in _DEVICE_ERRNOS:
+        return True
+    if getattr(exc, "winerror", None) in _DEVICE_WINERRORS:
+        return True
+    return not os.path.exists(path)
 
 
 def _dms_to_decimal(dms) -> float | None:
@@ -51,9 +73,10 @@ def _format_gps(gps_ifd) -> str | None:
 def extract_image_metadata(path: str) -> dict:
     """Read EXIF DateTimeOriginal / camera / GPS from an image.
 
-    Broad ``except Exception`` is deliberate: Pillow can raise a variety of
-    error types (not just OSError) on truncated files or malformed EXIF
-    blocks, and per the spec none of that should count as a hard failure.
+    Returns ``{"_unreadable": True, ...}`` when the file cannot be accessed
+    (missing, disconnected drive, permission denied) so callers do not mark
+    it checked. Corrupt images (including ``UnidentifiedImageError``, which
+    subclasses ``OSError``) return empty metadata without ``_unreadable``.
     """
     try:
         with Image.open(path) as img:
@@ -73,6 +96,15 @@ def extract_image_metadata(path: str) -> dict:
             gps = _format_gps(gps_ifd) if gps_ifd else None
 
             return {"exif_datetime": dt, "exif_camera": camera, "exif_gps": gps}
+    except UnidentifiedImageError as exc:
+        log.debug("corrupt/unrecognized image %s: %s", path, exc)
+        return dict(_IMAGE_EMPTY)
+    except OSError as exc:
+        if _is_access_error(path, exc):
+            log.warning("cannot access image %s: %s", path, exc)
+            return {**_IMAGE_EMPTY, "_unreadable": True}
+        log.debug("no usable EXIF for %s: %s", path, exc)
+        return dict(_IMAGE_EMPTY)
     except Exception as exc:
         log.debug("no usable EXIF for %s: %s", path, exc)
         return dict(_IMAGE_EMPTY)
@@ -84,6 +116,9 @@ def ffprobe_path() -> str | None:
 
 def extract_video_metadata(path: str, *, ffprobe: str | None = None) -> dict:
     """Read creation_time / duration from a video via ``ffprobe``."""
+    if not os.path.exists(path):
+        log.warning("cannot access video %s: file not found", path)
+        return {**_VIDEO_EMPTY, "_unreadable": True}
     ffprobe = ffprobe or ffprobe_path()
     if not ffprobe:
         return dict(_VIDEO_EMPTY)
