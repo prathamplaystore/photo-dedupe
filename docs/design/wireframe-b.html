@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>photodedupe — Wireframe Option B (Master-Detail Split Workspace)</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  :root {
+    --bg-canvas: #f0f0f0;
+    --bg-surface: #fafafa;
+    --bg-muted: #e0e0e0;
+    --border-mid: #bdbdbd;
+    --text-muted: #555555;
+    --text-ink: #111111;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-canvas);
+    color: var(--text-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em;
+    background: var(--bg-muted);
+    padding: 1px 5px;
+    border: 1px solid var(--border-mid);
+    border-radius: 2px;
+  }
+
+  button, input {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--text-ink);
+    outline-offset: 2px;
+  }
+
+  /* App Frame */
+  .app-shell {
+    max-width: 1240px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-canvas);
+    border-left: 1px solid var(--border-mid);
+    border-right: 1px solid var(--border-mid);
+  }
+
+  /* Persistent Compact Top Bar */
+  .topbar {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-mid);
+    padding: 0 18px;
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-box {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--text-ink);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--bg-muted);
+  }
+
+  .brand-name {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+
+  .brand-tag {
+    font-size: 11px;
+    color: var(--text-muted);
+    border: 1px dashed var(--border-mid);
+    padding: 1px 6px;
+    background: var(--bg-canvas);
+  }
+
+  .nav-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    align-self: stretch;
+  }
+
+  .nav-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 14px 14px 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .nav-tab:hover {
+    color: var(--text-ink);
+    background: var(--bg-canvas);
+  }
+
+  .nav-tab.active {
+    color: var(--text-ink);
+    border-bottom-color: var(--text-ink);
+    background: var(--bg-surface);
+  }
+
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-muted);
+    color: var(--text-ink);
+    border-radius: 2px;
+  }
+
+  .nav-tab.active .tab-pill {
+    background: var(--text-ink);
+    color: var(--bg-surface);
+    border-color: var(--text-ink);
+  }
+
+  .topbar-right {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .safety-pill {
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    padding: 3px 8px;
+    font-size: 11px;
+    color: var(--text-ink);
+  }
+
+  /* Demo State Switcher Strip */
+  .state-strip {
+    background: var(--bg-muted);
+    border-bottom: 1px dashed var(--border-mid);
+    padding: 7px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+
+  .state-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .state-label {
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+
+  .state-btn {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    padding: 3px 9px;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-radius: 2px;
+  }
+
+  .state-btn:hover {
+    color: var(--text-ink);
+    border-color: var(--text-ink);
+  }
+
+  .state-btn.active {
+    background: var(--text-ink);
+    color: var(--bg-surface);
+    border-color: var(--text-ink);
+    font-weight: 600;
+  }
+
+  .wireframe-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border: 1px solid var(--text-ink);
+    background: var(--bg-surface);
+    color: var(--text-ink);
+    font-weight: 600;
+    font-size: 13px;
+    border-radius: 2px;
+  }
+
+  .btn:hover {
+    background: var(--bg-muted);
+  }
+
+  .btn-primary {
+    background: var(--text-ink);
+    color: var(--bg-surface);
+    border-color: var(--text-ink);
+  }
+
+  .btn-primary:hover {
+    background: var(--text-muted);
+    border-color: var(--text-muted);
+  }
+
+  .btn-subtle {
+    border: 1px solid var(--border-mid);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .btn-subtle:hover {
+    color: var(--text-ink);
+    border-color: var(--text-ink);
+  }
+
+  .btn-dashed {
+    border: 1px dashed var(--text-muted);
+    background: var(--bg-canvas);
+    color: var(--text-ink);
+    font-weight: 500;
+  }
+
+  .btn-dashed:hover {
+    background: var(--bg-muted);
+  }
+
+  .btn-sm {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  /* Main Screen Container */
+  .screen {
+    display: none;
+    flex: 1;
+  }
+
+  .screen.active {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-wrap {
+    padding: 20px 22px 28px;
+    max-width: 1080px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    padding: 16px;
+  }
+
+  .card-dashed {
+    background: var(--bg-surface);
+    border: 1px dashed var(--border-mid);
+    padding: 16px;
+  }
+
+  .banner {
+    border: 1px solid var(--text-ink);
+    background: var(--bg-muted);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .banner-error {
+    border: 2px dashed var(--text-ink);
+    background: var(--bg-surface);
+  }
+
+  .banner-title {
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .muted {
+    color: var(--text-muted);
+  }
+
+  .small {
+    font-size: 12px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    color: var(--text-ink);
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  .badge-solid {
+    background: var(--text-ink);
+    color: var(--bg-surface);
+    border-color: var(--text-ink);
+  }
+
+  .badge-dashed {
+    border-style: dashed;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+  }
+
+  /* SCREEN 1: FOLDERS & SCAN */
+  .screen-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .screen-header h1 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .screen-header p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .folders-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .folder-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .folder-card.disconnected {
+    border: 2px dashed var(--text-ink);
+    background: var(--bg-canvas);
+  }
+
+  .folder-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .folder-card-title {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .path-box {
+    border: 1px dashed var(--border-mid);
+    background: var(--bg-canvas);
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--text-ink);
+    word-break: break-all;
+  }
+
+  .folder-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .scan-cta-bar {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .disclosure-note {
+    border-left: 3px solid var(--text-muted);
+    background: var(--bg-muted);
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--text-ink);
+  }
+
+  /* Live Progress Panel */
+  .progress-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--text-ink);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background: var(--bg-muted);
+    border: 1px solid var(--border-mid);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--text-muted);
+    transition: width 0.25s ease;
+  }
+
+  .stages-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .stage-box {
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .stage-box.active {
+    border: 2px solid var(--text-ink);
+    background: var(--bg-surface);
+  }
+
+  .stage-box.done {
+    background: var(--bg-surface);
+  }
+
+  .stage-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .stage-name {
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .stage-detail {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* SCREEN 2: REVIEW (MASTER-DETAIL SPLIT WORKSPACE) */
+  .split-workspace {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    flex: 1;
+    min-height: calc(100vh - 96px);
+  }
+
+  .sidebar {
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-mid);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sidebar-controls {
+    padding: 12px;
+    border-bottom: 1px solid var(--border-mid);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    background: var(--bg-surface);
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    font-size: 12px;
+    border-radius: 2px;
+  }
+
+  .filter-pills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .filter-pill {
+    flex: 1;
+    text-align: center;
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    color: var(--text-muted);
+    border-radius: 2px;
+  }
+
+  .filter-pill.active {
+    background: var(--text-ink);
+    color: var(--bg-surface);
+    border-color: var(--text-ink);
+  }
+
+  .sidebar-bulk-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .sort-bar {
+    padding: 6px 12px;
+    background: var(--bg-canvas);
+    border-bottom: 1px solid var(--border-mid);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .group-list {
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .group-item {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-surface);
+    border: none;
+    border-bottom: 1px solid var(--border-mid);
+    border-left: 4px solid transparent;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+
+  .group-item:hover {
+    background: var(--bg-canvas);
+  }
+
+  .group-item.selected {
+    background: var(--bg-muted);
+    border-left-color: var(--text-ink);
+  }
+
+  .mini-thumb {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .group-item-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+
+  .group-item-title {
+    font-weight: 600;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group-item-savings {
+    font-weight: 700;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .group-item-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+
+  .group-item-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .sidebar-more-note {
+    padding: 12px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-canvas);
+    border-bottom: 1px dashed var(--border-mid);
+  }
+
+  /* Right Inspector Pane */
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg-canvas);
+  }
+
+  .inspector-head {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-mid);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .inspector-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .inspector-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .inspector-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .inspector-body {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+
+  .reason-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    border-left: 4px solid var(--text-ink);
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  .reason-box strong {
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  .cues-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+  }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .photo-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .photo-card.is-keep {
+    border: 2px solid var(--text-ink);
+  }
+
+  .photo-card.is-quarantine {
+    border: 1px dashed var(--text-muted);
+  }
+
+  .photo-card-bar {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .photo-card.is-keep .photo-card-bar {
+    background: var(--bg-muted);
+  }
+
+  .photo-sketch-wrap {
+    padding: 12px;
+    background: var(--bg-canvas);
+    border-bottom: 1px solid var(--border-mid);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .photo-sketch-frame {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--border-mid);
+    background: var(--bg-surface);
+    display: block;
+    overflow: hidden;
+  }
+
+  .photo-card.is-quarantine .photo-sketch-frame {
+    border-style: dashed;
+  }
+
+  .photo-meta {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px dotted var(--border-mid);
+  }
+
+  .meta-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .meta-key {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .meta-val {
+    text-align: right;
+    font-weight: 500;
+    word-break: break-word;
+  }
+
+  .photo-card-foot {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border-mid);
+    background: var(--bg-canvas);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .inspector-actionbar {
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-mid);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .action-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Empty State */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 20px;
+  }
+
+  .empty-box {
+    max-width: 480px;
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px dashed var(--text-muted);
+    padding: 32px 26px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .empty-box h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .empty-box p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  /* SCREEN 3: QUARANTINE & UNDO */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .metric-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    padding: 14px;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .metric-value {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .q-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-mid);
+    font-size: 13px;
+  }
+
+  .q-table th, .q-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-mid);
+    vertical-align: middle;
+  }
+
+  .q-table th {
+    background: var(--bg-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .q-table tr.summary-row td {
+    background: var(--bg-canvas);
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .moved-card {
+    background: var(--bg-surface);
+    border: 2px solid var(--text-ink);
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .moved-headline {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .inline-toast {
+    background: var(--bg-muted);
+    border: 1px dashed var(--text-ink);
+    padding: 8px 12px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  @media (max-width: 960px) {
+    .split-workspace {
+      grid-template-columns: 1fr;
+    }
+    .sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--border-mid);
+      max-height: 360px;
+    }
+    .folders-grid,
+    .compare-grid,
+    .metrics-grid {
+      grid-template-columns: 1fr;
+    }
+    .stages-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Persistent Compact Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-box" aria-hidden="true">[]</div>
+      <span class="brand-name">photodedupe</span>
+      <span class="brand-tag">100% offline · local</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Workspace screens">
+      <button type="button" class="nav-tab" data-screen="folders" id="tab-folders">
+        Folders &amp; Scan
+      </button>
+      <button type="button" class="nav-tab active" data-screen="review" id="tab-review">
+        Review <span class="tab-pill" id="badge-review">142</span>
+      </button>
+      <button type="button" class="nav-tab" data-screen="quarantine" id="tab-quarantine">
+        Quarantine <span class="tab-pill" id="badge-quarantine">48 ready</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="safety-pill">Read-only scan · Nothing deleted</span>
+    </div>
+  </header>
+
+  <!-- Wireframe Demo State Switcher Strip -->
+  <div class="state-strip" role="region" aria-label="Wireframe demo state switcher">
+    <div class="state-controls">
+      <span class="state-label">Demo state:</span>
+      <button type="button" class="state-btn active" data-state="normal">Normal</button>
+      <button type="button" class="state-btn" data-state="scanning">Scanning</button>
+      <button type="button" class="state-btn" data-state="empty">Empty state</button>
+      <button type="button" class="state-btn" data-state="disconnected">Drive disconnected error</button>
+    </div>
+    <div class="wireframe-meta">Low-fidelity wireframe · Option B: Master-Detail Split Workspace</div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 1: FOLDERS & SCAN                                  -->
+  <!-- ========================================================= -->
+  <main class="screen" id="screen-folders">
+    <div class="page-wrap">
+
+      <div class="screen-header">
+        <div>
+          <h1>Choose folders to compare</h1>
+          <p>Read-only scan. Your photos and videos stay untouched while we look for exact and smaller copies.</p>
+        </div>
+        <span class="badge">Last scan saved locally</span>
+      </div>
+
+      <!-- Disconnected Drive Error Banner -->
+      <div class="banner banner-error hidden" id="disconnected-banner" role="alert">
+        <div>
+          <div class="banner-title">Drive disconnected — scan paused safely</div>
+          <div>
+            Couldn't reach <code>F:\Backup</code> because the drive was disconnected. Plug it back in and click Resume — your progress is saved.
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-banner-resume">Resume</button>
+      </div>
+
+      <!-- Two-column Folder Picker Card -->
+      <section class="folders-grid" aria-label="Folder selection">
+        <div class="folder-card">
+          <div class="folder-card-head">
+            <span class="folder-card-title">Folder A (Required)</span>
+            <span class="badge badge-solid">Main library</span>
+          </div>
+          <div class="small muted">Your primary photos folder on this computer. Copies found here are preferred when keeping originals.</div>
+          <div class="path-box" id="folder-a-path">C:\Users\Maya\Pictures</div>
+          <div class="folder-actions">
+            <span class="small muted">3,140 photos · 118 videos</span>
+            <button type="button" class="btn btn-sm" id="btn-pick-a">Choose folder…</button>
+          </div>
+        </div>
+
+        <div class="folder-card" id="folder-b-card">
+          <div class="folder-card-head">
+            <span class="folder-card-title">Folder B (Optional — second drive)</span>
+            <span class="badge" id="folder-b-badge">Connected</span>
+          </div>
+          <div class="small muted">Add an external drive, old backup folder, or phone export to check for cross-drive duplicates.</div>
+          <div class="path-box" id="folder-b-path">F:\Backup</div>
+          <div class="folder-actions">
+            <span class="small muted" id="folder-b-meta">1,554 photos · 64 videos</span>
+            <div class="action-group">
+              <button type="button" class="btn btn-subtle btn-sm" id="btn-clear-b">Clear</button>
+              <button type="button" class="btn btn-sm" id="btn-pick-b">Choose folder…</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Plain Disclosure & Start Scan Bar -->
+      <div class="disclosure-note">
+        <strong>How matching works:</strong> Near-duplicate matching covers photos; videos are matched byte-for-byte. Read-only scan — nothing is moved or changed until you confirm in Quarantine.
+      </div>
+
+      <div class="scan-cta-bar">
+        <div class="small muted" id="scan-cta-summary">
+          Ready to run a read-only scan across <strong>2 folders</strong> (4,876 items).
+        </div>
+        <div class="action-group">
+          <button type="button" class="btn" id="btn-open-review-from-folders">Go to Review (142)</button>
+          <button type="button" class="btn btn-primary" id="btn-start-scan">Start read-only scan</button>
+        </div>
+      </div>
+
+      <!-- Live Progress Drawer / Panel (4 Stages) -->
+      <section class="progress-panel" id="progress-panel" aria-label="Scan progress">
+        <div class="progress-head">
+          <div>
+            <strong id="progress-title">Last read-only scan complete</strong>
+            <div class="small muted" id="progress-subtitle">Found 142 duplicate groups across 4,876 items. Your photos were never changed.</div>
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn btn-sm hidden" id="btn-pause-resume">Pause</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-progress-review">Open Review</button>
+          </div>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="progress-bar-wrap">
+          <div class="progress-fill" id="progress-fill" style="width: 100%;"></div>
+        </div>
+
+        <div class="stages-grid" id="stages-grid">
+          <div class="stage-box done" data-stage="1">
+            <div class="stage-num"><span>Stage 1</span><span class="stage-status">Done</span></div>
+            <div class="stage-name">Finding photos &amp; videos</div>
+            <div class="stage-detail">4,876 items listed</div>
+          </div>
+          <div class="stage-box done" data-stage="2">
+            <div class="stage-num"><span>Stage 2</span><span class="stage-status">Done</span></div>
+            <div class="stage-name">Checking exact copies</div>
+            <div class="stage-detail">64 exact matches</div>
+          </div>
+          <div class="stage-box done" data-stage="3">
+            <div class="stage-num"><span>Stage 3</span><span class="stage-status">Done</span></div>
+            <div class="stage-name">Reading photo dates</div>
+            <div class="stage-detail">Camera dates checked</div>
+          </div>
+          <div class="stage-box done" data-stage="4">
+            <div class="stage-num"><span>Stage 4</span><span class="stage-status">Done</span></div>
+            <div class="stage-name">Spotting smaller &amp; similar copies</div>
+            <div class="stage-detail">78 smaller/similar groups</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 2: REVIEW (MASTER-DETAIL SPLIT WORKSPACE)          -->
+  <!-- ========================================================= -->
+  <main class="screen active" id="screen-review">
+
+    <!-- Empty State View -->
+    <div class="empty-state hidden" id="review-empty">
+      <div class="empty-box">
+        <svg width="72" height="54" viewBox="0 0 72 54" aria-hidden="true">
+          <rect x="4" y="8" width="44" height="34" fill="#f0f0f0" stroke="#555" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="24" y="14" width="44" height="34" fill="#fafafa" stroke="#111" stroke-width="1.5"/>
+          <circle cx="36" cy="26" r="4" fill="none" stroke="#555" stroke-width="1.5"/>
+          <polyline points="28,42 39,31 48,38 55,32 64,42" fill="none" stroke="#555" stroke-width="1.5"/>
+        </svg>
+        <h2>No duplicates found in these folders.</h2>
+        <p>No duplicates found in these folders. Your photos were never changed.</p>
+        <button type="button" class="btn btn-primary" id="btn-empty-choose">Choose folders</button>
+      </div>
+    </div>
+
+    <!-- Master-Detail Split Workspace -->
+    <div class="split-workspace" id="review-split">
+
+      <!-- Left Sidebar Queue (~320px) -->
+      <aside class="sidebar" aria-label="Duplicate groups queue">
+        <div class="sidebar-controls">
+          <input type="search" class="search-input" id="search-groups" placeholder="Search filename or folder…">
+          <div class="filter-pills" role="tablist" aria-label="Filter duplicate type">
+            <button type="button" class="filter-pill active" data-filter="all">All</button>
+            <button type="button" class="filter-pill" data-filter="exact">Exact copies</button>
+            <button type="button" class="filter-pill" data-filter="similar">Smaller &amp; similar</button>
+          </div>
+          <div class="sidebar-bulk-row">
+            <button type="button" class="btn btn-sm" id="btn-bulk-approve" style="width:100%;">
+              Bulk approve exact copies
+            </button>
+          </div>
+          <div class="inline-toast hidden" id="sidebar-toast">
+            <span id="sidebar-toast-text"></span>
+            <button type="button" class="btn-subtle btn-sm" id="btn-close-sidebar-toast" style="border:none;padding:0 4px;">×</button>
+          </div>
+        </div>
+
+        <div class="sort-bar">
+          <span>Sorted by biggest space savings</span>
+          <span id="queue-count-label">4 shown of 142</span>
+        </div>
+
+        <div class="group-list" id="group-list" role="listbox" aria-label="Duplicate groups">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="sidebar-more-note">
+          Showing 4 interactive sample groups from 142 total. Near-duplicate matching covers photos; videos are matched byte-for-byte.
+        </div>
+      </aside>
+
+      <!-- Right Main Side-by-Side Inspector -->
+      <section class="inspector" aria-label="Side-by-side comparison inspector">
+        <div class="inspector-head">
+          <div class="inspector-title-wrap">
+            <h2 class="inspector-title" id="insp-title">Group title</h2>
+            <div class="inspector-sub" id="insp-sub">Summary</div>
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn btn-subtle btn-sm" id="btn-prev-group">← Previous</button>
+            <button type="button" class="btn btn-subtle btn-sm" id="btn-next-group">Next →</button>
+          </div>
+        </div>
+
+        <div class="inspector-body">
+          <div class="reason-box" id="insp-reason-box">
+            <div id="insp-reason-text"></div>
+            <div class="cues-row" id="insp-cues"></div>
+          </div>
+
+          <div class="compare-grid" id="insp-compare-grid">
+            <!-- Two side-by-side comparison cards rendered by JS -->
+          </div>
+        </div>
+
+        <div class="inspector-actionbar">
+          <div class="small muted">
+            Read-only review · Nothing deleted · Approved copies wait safely in Quarantine.
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn btn-dashed" id="btn-skip-group">Skip group</button>
+            <button type="button" class="btn btn-primary" id="btn-approve-group">Approve</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- SCREEN 3: QUARANTINE & UNDO                               -->
+  <!-- ========================================================= -->
+  <main class="screen" id="screen-quarantine">
+    <div class="page-wrap">
+
+      <div class="screen-header">
+        <div>
+          <h1>Quarantine &amp; Undo</h1>
+          <p>Review what is approved before moving copies out of your library. You can put everything back with one click.</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-back-to-review">← Back to Review</button>
+      </div>
+
+      <!-- Safety Guarantee Banner -->
+      <div class="banner">
+        <div>
+          <div class="banner-title">Safety guarantee</div>
+          <div>Every group keeps at least one copy. Nothing is deleted.</div>
+        </div>
+        <span class="badge badge-solid">Reversible move</span>
+      </div>
+
+      <!-- Undo Confirmation Banner (shown after clicking Undo last move) -->
+      <div class="inline-toast hidden" id="undo-confirm-banner">
+        <span id="undo-confirm-text">Undo complete — copies were put back in their original folders.</span>
+        <button type="button" class="btn btn-subtle btn-sm" id="btn-dismiss-undo">Dismiss</button>
+      </div>
+
+      <!-- Empty State for Quarantine -->
+      <div class="card-dashed hidden" id="quarantine-empty">
+        <strong>No copies queued for quarantine.</strong>
+        <div class="small muted" style="margin-top:4px;">
+          No duplicates found in these folders. Your photos were never changed.
+        </div>
+      </div>
+
+      <!-- Pre-Move Ready State -->
+      <div id="quarantine-ready-view" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Approved copies to move</div>
+            <div class="metric-value" id="q-metric-count">48 copies</div>
+            <div class="small muted" id="q-metric-groups">From 48 approved groups</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Space to free</div>
+            <div class="metric-value" id="q-metric-space">1.8 GB</div>
+            <div class="small muted">Originals stay in place</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Quarantine destination</div>
+            <div class="metric-value" style="font-size:15px;font-family:ui-monospace,monospace;">_duplicates_review</div>
+            <div class="small muted">C:\Users\Maya\Pictures\_duplicates_review</div>
+          </div>
+        </div>
+
+        <table class="q-table" aria-label="Approved groups ready for quarantine">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Keeping (stays put)</th>
+              <th>Moving to _duplicates_review</th>
+              <th>Space freed</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="q-table-body">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+
+        <div class="scan-cta-bar">
+          <div class="small muted">
+            Moving files to <code>_duplicates_review</code> keeps their folder names so <strong>Undo</strong> puts them right back.
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-move-quarantine">Move to quarantine</button>
+        </div>
+      </div>
+
+      <!-- Post-Move Completed State -->
+      <div class="moved-card hidden" id="quarantine-moved-view" role="status">
+        <div>
+          <span class="badge badge-solid">Move complete · Nothing deleted</span>
+        </div>
+        <div class="moved-headline" id="moved-message">
+          Moved 48 copies to <code>_duplicates_review</code> (1.8 GB freed). Nothing was deleted — click Undo anytime to put them back.
+        </div>
+        <div class="small muted">
+          All kept originals remain untouched in <code>C:\Users\Maya\Pictures</code> and <code>F:\Backup</code>.
+        </div>
+        <div class="action-group">
+          <button type="button" class="btn" id="btn-open-q-folder">Open quarantine folder</button>
+          <button type="button" class="btn btn-primary" id="btn-undo-move">Undo last move</button>
+        </div>
+        <div class="inline-toast hidden" id="open-folder-toast">
+          <span>Opened <code>C:\Users\Maya\Pictures\_duplicates_review</code> in your system file window (wireframe preview).</span>
+          <button type="button" class="btn btn-subtle btn-sm" id="btn-close-open-toast">OK</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+</div>
+
+<script>
+(function () {
+  /* ---------------------------------------------------------
+     Inline Greyscale SVG Wireframe Sketches (100% offline)
+  --------------------------------------------------------- */
+  function svgSketch(kind, variant) {
+    if (kind === "beach") {
+      const smallFrame = variant === "small"
+        ? `<rect x="46" y="28" width="228" height="144" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="5 3"/>
+           <text x="160" y="188" text-anchor="middle" font-size="11" fill="#555" font-family="sans-serif">Smaller copy · 1280 × 960 (compressed)</text>`
+        : `<text x="160" y="188" text-anchor="middle" font-size="11" fill="#111" font-family="sans-serif">Original · 4032 × 3024 (full detail)</text>`;
+      return `<svg viewBox="0 0 320 200" width="100%" height="100%" role="img" aria-label="Beach photo sketch">
+        <rect width="320" height="200" fill="#fafafa"/>
+        <line x1="16" y1="118" x2="304" y2="118" stroke="#bdbdbd" stroke-width="1.5"/>
+        <circle cx="236" cy="56" r="20" fill="#e0e0e0" stroke="#555" stroke-width="1.5"/>
+        <path d="M24 134 Q60 124 96 134 T168 134 T240 134 T296 134" fill="none" stroke="#555" stroke-width="1.5"/>
+        <path d="M36 150 Q72 142 108 150 T180 150 T252 150" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+        <path d="M74 118 Q68 84 82 54" fill="none" stroke="#111" stroke-width="2"/>
+        <path d="M82 54 Q62 48 48 62 M82 54 Q76 34 94 36 M82 54 Q102 44 114 60" fill="none" stroke="#555" stroke-width="1.5"/>
+        ${smallFrame}
+      </svg>`;
+    }
+    if (kind === "cabin") {
+      return `<svg viewBox="0 0 320 200" width="100%" height="100%" role="img" aria-label="Mountain cabin photo sketch">
+        <rect width="320" height="200" fill="#fafafa"/>
+        <polyline points="20,148 92,56 158,128 214,68 298,148" fill="#f0f0f0" stroke="#555" stroke-width="1.5"/>
+        <polygon points="122,148 122,106 164,106 164,148" fill="#e0e0e0" stroke="#111" stroke-width="1.5"/>
+        <polyline points="116,108 143,84 170,108" fill="#fafafa" stroke="#111" stroke-width="1.5"/>
+        <rect x="137" y="124" width="12" height="24" fill="#fafafa" stroke="#555" stroke-width="1.2"/>
+        <polygon points="222,148 234,112 246,148" fill="#e0e0e0" stroke="#555" stroke-width="1.2"/>
+        <polygon points="248,148 258,120 268,148" fill="#e0e0e0" stroke="#555" stroke-width="1.2"/>
+        <text x="160" y="186" text-anchor="middle" font-size="11" fill="#555" font-family="sans-serif">Exact copy · 5472 × 3648 (identical bytes)</text>
+      </svg>`;
+    }
+    if (kind === "cafe") {
+      const label = variant === "small"
+        ? "Compressed .jpg · 2048 × 1536"
+        : "Original iPhone .heic · 4032 × 3024";
+      return `<svg viewBox="0 0 320 200" width="100%" height="100%" role="img" aria-label="Cafe portrait sketch">
+        <rect width="320" height="200" fill="#fafafa"/>
+        <rect x="34" y="24" width="84" height="92" fill="#f0f0f0" stroke="#bdbdbd" stroke-width="1.5"/>
+        <line x1="76" y1="24" x2="76" y2="116" stroke="#bdbdbd" stroke-width="1.2"/>
+        <line x1="34" y1="70" x2="118" y2="70" stroke="#bdbdbd" stroke-width="1.2"/>
+        <line x1="24" y1="146" x2="296" y2="146" stroke="#555" stroke-width="1.5"/>
+        <rect x="150" y="96" width="56" height="44" rx="4" fill="#e0e0e0" stroke="#111" stroke-width="1.5"/>
+        <path d="M206 106 Q224 106 224 118 Q224 130 206 130" fill="none" stroke="#111" stroke-width="1.5"/>
+        <ellipse cx="178" cy="143" rx="42" ry="6" fill="#f0f0f0" stroke="#555" stroke-width="1.2"/>
+        <path d="M168 86 Q164 74 172 64 M186 86 Q182 74 190 64" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+        <text x="160" y="186" text-anchor="middle" font-size="11" fill="#555" font-family="sans-serif">${label}</text>
+      </svg>`;
+    }
+    // video
+    return `<svg viewBox="0 0 320 200" width="100%" height="100%" role="img" aria-label="Video clip sketch">
+      <rect width="320" height="200" fill="#fafafa"/>
+      <rect x="18" y="18" width="284" height="146" fill="#f0f0f0" stroke="#111" stroke-width="1.5"/>
+      <rect x="26" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <rect x="52" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <rect x="78" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <rect x="228" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <rect x="254" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <rect x="280" y="24" width="14" height="10" fill="#fafafa" stroke="#bdbdbd"/>
+      <circle cx="160" cy="92" r="24" fill="#fafafa" stroke="#111" stroke-width="1.8"/>
+      <polygon points="153,80 175,92 153,104" fill="#111"/>
+      <path d="M36 140 Q82 130 128 140 T220 140 T286 140" fill="none" stroke="#555" stroke-width="1.3"/>
+      <rect x="234" y="138" width="58" height="18" fill="#111"/>
+      <text x="263" y="151" text-anchor="middle" font-size="10" fill="#fafafa" font-family="monospace">00:18 MP4</text>
+      <text x="160" y="186" text-anchor="middle" font-size="11" fill="#555" font-family="sans-serif">Exact video copy · 1080p · byte-for-byte match</text>
+    </svg>`;
+  }
+
+  function miniThumbSvg(kind) {
+    if (kind === "video") {
+      return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+        <rect x="3" y="6" width="30" height="24" fill="#f0f0f0" stroke="#555" stroke-width="1.4"/>
+        <polygon points="15,12 25,18 15,24" fill="#111"/>
+      </svg>`;
+    }
+    if (kind === "cabin") {
+      return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+        <rect x="3" y="5" width="30" height="26" fill="#fafafa" stroke="#555" stroke-width="1.2"/>
+        <polyline points="5,27 14,13 21,22 26,16 31,27" fill="none" stroke="#111" stroke-width="1.4"/>
+      </svg>`;
+    }
+    if (kind === "cafe") {
+      return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+        <rect x="3" y="5" width="30" height="26" fill="#fafafa" stroke="#555" stroke-width="1.2"/>
+        <rect x="11" y="14" width="12" height="11" fill="#e0e0e0" stroke="#111" stroke-width="1.3"/>
+        <path d="M23 16 Q27 16 27 20 Q27 23 23 23" fill="none" stroke="#111" stroke-width="1.3"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <rect x="3" y="5" width="30" height="26" fill="#fafafa" stroke="#555" stroke-width="1.2"/>
+      <circle cx="25" cy="12" r="3" fill="#e0e0e0" stroke="#555" stroke-width="1.2"/>
+      <path d="M6 25 Q12 21 18 25 T30 25" fill="none" stroke="#111" stroke-width="1.4"/>
+    </svg>`;
+  }
+
+  /* ---------------------------------------------------------
+     Sample Dataset (Sorted by biggest space savings)
+  --------------------------------------------------------- */
+  const BASE_OTHER_GROUPS = 138;       // + 4 sample groups = 142 total
+  const BASE_OTHER_APPROVED = 47;      // + 1 initially approved sample group = 48 ready
+  const BASE_OTHER_BYTES_MB = 1793.6;  // + 6.4 MB = 1800 MB -> 1.8 GB
+
+  const groups = [
+    {
+      id: "g-video",
+      title: "IMG_4021_Goa_Waves.mp4",
+      shortLabel: "Exact video copy",
+      matchType: "exact",
+      matchLabel: "Exact copy · Video",
+      sketch: "video",
+      status: "needs_review", // needs_review | approved | skipped
+      keepIndex: 0,
+      defaultKeepIndex: 0,
+      defaultReason: "Both video files are identical byte-for-byte. Keeping the copy in Named folder (Goa Trip 2024) and moving the backup copy to quarantine.",
+      disclosure: "Near-duplicate matching covers photos; videos are matched byte-for-byte.",
+      cues: ["Byte-for-byte video match", "Named folder (Goa Trip 2024)", "48.6 MB saved"],
+      items: [
+        {
+          roleTag: "Original",
+          name: "IMG_4021_Goa_Waves.mp4",
+          folder: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024",
+          folderCue: "Named folder (Goa Trip 2024)",
+          sizeMB: 48.6,
+          sizeText: "48.6 MB",
+          dateText: "Has camera date (14 Nov 2024)",
+          dims: "1920 × 1080 · 00:18",
+          variant: "original"
+        },
+        {
+          roleTag: "Exact copy",
+          name: "IMG_4021_Goa_Waves.mp4",
+          folder: "F:\\Backup\\Phone_Dump_Nov",
+          folderCue: "Second drive (F:\\Backup)",
+          sizeMB: 48.6,
+          sizeText: "48.6 MB",
+          dateText: "Has camera date (14 Nov 2024)",
+          dims: "1920 × 1080 · 00:18",
+          variant: "original"
+        }
+      ]
+    },
+    {
+      id: "g-crossdrive",
+      title: "DSC_0884_Mountain_Cabin.jpg",
+      shortLabel: "Exact cross-drive photo",
+      matchType: "exact",
+      matchLabel: "Exact copy · Photo",
+      sketch: "cabin",
+      status: "approved",
+      keepIndex: 0,
+      defaultKeepIndex: 0,
+      defaultReason: "Exact copy found on two drives. Keeping the copy in your main Pictures folder so your backup drive frees up 6.4 MB.",
+      cues: ["Exact copy across drives", "Has camera date", "6.4 MB vs 6.4 MB"],
+      items: [
+        {
+          roleTag: "Original",
+          name: "DSC_0884_Mountain_Cabin.jpg",
+          folder: "C:\\Users\\Maya\\Pictures\\Manali 2023",
+          folderCue: "Named folder (Manali 2023)",
+          sizeMB: 6.4,
+          sizeText: "6.4 MB",
+          dateText: "Has camera date (08 Oct 2023)",
+          dims: "5472 × 3648",
+          variant: "original"
+        },
+        {
+          roleTag: "Exact copy",
+          name: "DSC_0884_Mountain_Cabin.jpg",
+          folder: "F:\\Backup\\Old_Camera_SD",
+          folderCue: "Second drive (F:\\Backup)",
+          sizeMB: 6.4,
+          sizeText: "6.4 MB",
+          dateText: "Has camera date (08 Oct 2023)",
+          dims: "5472 × 3648",
+          variant: "original"
+        }
+      ]
+    },
+    {
+      id: "g-heic",
+      title: "IMG_9104.heic",
+      shortLabel: "iPhone .heic vs compressed",
+      matchType: "similar",
+      matchLabel: "Smaller & similar",
+      sketch: "cafe",
+      status: "skipped",
+      keepIndex: 0,
+      defaultKeepIndex: 0,
+      defaultReason: "Keeping the full-resolution iPhone .heic original (3.8 MB) with camera date instead of the smaller compressed copy (1.9 MB).",
+      cues: ["iPhone .heic original", "Has camera date", "3.8 MB vs 1.9 MB"],
+      items: [
+        {
+          roleTag: "Original",
+          name: "IMG_9104.heic",
+          folder: "C:\\Users\\Maya\\Pictures\\iPhone Imports",
+          folderCue: "iPhone original (.heic)",
+          sizeMB: 3.8,
+          sizeText: "3.8 MB",
+          dateText: "Has camera date (22 Jan 2025)",
+          dims: "4032 × 3024",
+          variant: "original"
+        },
+        {
+          roleTag: "Smaller copy",
+          name: "IMG_9104_shared.jpg",
+          folder: "C:\\Users\\Maya\\Pictures\\Shared Exports",
+          folderCue: "Compressed export folder",
+          sizeMB: 1.9,
+          sizeText: "1.9 MB",
+          dateText: "No camera date (saved export)",
+          dims: "2048 × 1536",
+          variant: "small"
+        }
+      ]
+    },
+    {
+      id: "g-whatsapp",
+      title: "IMG_2048_Goa_Beach.jpg",
+      shortLabel: "Original vs WhatsApp copy",
+      matchType: "similar",
+      matchLabel: "Smaller & similar",
+      sketch: "beach",
+      status: "needs_review",
+      keepIndex: 0,
+      defaultKeepIndex: 0,
+      defaultReason: "Keeping the full-size photo from Named folder (Goa Trip 2024) because it is much sharper (4.2 MB vs 180 KB) and has camera date, while the other is a smaller copy in your WhatsApp folder.",
+      cues: ["Has camera date", "4.2 MB vs 180 KB", "Named folder (Goa Trip 2024)", "WhatsApp folder"],
+      items: [
+        {
+          roleTag: "Original",
+          name: "IMG_2048_Goa_Beach.jpg",
+          folder: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024",
+          folderCue: "Named folder (Goa Trip 2024)",
+          sizeMB: 4.2,
+          sizeText: "4.2 MB",
+          dateText: "Has camera date (14 Nov 2024)",
+          dims: "4032 × 3024",
+          variant: "original"
+        },
+        {
+          roleTag: "Smaller copy",
+          name: "IMG-20241114-WA0019.jpg",
+          folder: "C:\\Users\\Maya\\Pictures\\WhatsApp Images",
+          folderCue: "WhatsApp folder",
+          sizeMB: 0.18,
+          sizeText: "180 KB",
+          dateText: "No camera date (chat copy)",
+          dims: "1280 × 960",
+          variant: "small"
+        }
+      ]
+    }
+  ];
+
+  /* ---------------------------------------------------------
+     App State
+  --------------------------------------------------------- */
+  const state = {
+    screen: "review",            // folders | review | quarantine
+    demoState: "normal",         // normal | scanning | empty | disconnected
+    filter: "all",               // all | exact | similar
+    search: "",
+    selectedGroupId: "g-whatsapp",
+    scanPaused: false,
+    scanPercent: 72,
+    quarantineMoved: false,
+    movedSnapshot: null,
+    folderBConnected: true,
+    folderAPickIdx: 0,
+    folderBPickIdx: 0
+  };
+
+  const samplePathsA = [
+    "C:\\Users\\Maya\\Pictures",
+    "/Users/maya/Pictures/Photos Library Exports"
+  ];
+  const samplePathsB = [
+    "F:\\Backup",
+    "/Volumes/MyPassport/Old_Phone_Backup"
+  ];
+
+  /* ---------------------------------------------------------
+     Helpers
+  --------------------------------------------------------- */
+  function formatMB(mb) {
+    if (mb < 1) {
+      return Math.round(mb * 1000) + " KB";
+    }
+    if (mb >= 1000) {
+      const gb = mb / 1000;
+      return (Math.abs(gb - 1.8) < 0.01 ? "1.8" : gb.toFixed(gb >= 10 ? 1 : 2).replace(/0$/, "")) + " GB";
+    }
+    return mb.toFixed(1) + " MB";
+  }
+
+  function spaceFreedMB(group) {
+    const moveIdx = group.keepIndex === 0 ? 1 : 0;
+    return group.items[moveIdx].sizeMB;
+  }
+
+  function getQuarantineTotals() {
+    if (state.demoState === "empty") {
+      return { count: 0, mb: 0, sampleApproved: [] };
+    }
+    const sampleApproved = groups.filter(g => g.status === "approved");
+    const sampleMB = sampleApproved.reduce((sum, g) => sum + spaceFreedMB(g), 0);
+    return {
+      count: BASE_OTHER_APPROVED + sampleApproved.length,
+      mb: BASE_OTHER_BYTES_MB + sampleMB,
+      sampleApproved
+    };
+  }
+
+  function statusLabel(status) {
+    if (status === "approved") return "✓ Approved";
+    if (status === "skipped") return "Skipped";
+    return "Needs review";
+  }
+
+  function getFilteredGroups() {
+    return groups.filter(g => {
+      if (state.filter === "exact" && g.matchType !== "exact") return false;
+      if (state.filter === "similar" && g.matchType !== "similar") return false;
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        const hay = [
+          g.title,
+          g.shortLabel,
+          g.matchLabel,
+          ...g.items.map(i => i.name + " " + i.folder + " " + i.folderCue)
+        ].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  /* ---------------------------------------------------------
+     Render: Top Bar & Demo Strip
+  --------------------------------------------------------- */
+  function renderChrome() {
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.screen === state.screen);
+    });
+    document.querySelectorAll(".screen").forEach(el => {
+      el.classList.toggle("active", el.id === "screen-" + state.screen);
+    });
+    document.querySelectorAll(".state-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.state === state.demoState);
+    });
+
+    const reviewTotal = state.demoState === "empty" ? 0 : BASE_OTHER_GROUPS + groups.length;
+    document.getElementById("badge-review").textContent = String(reviewTotal);
+
+    const totals = getQuarantineTotals();
+    const qBadge = document.getElementById("badge-quarantine");
+    if (state.quarantineMoved && state.movedSnapshot) {
+      qBadge.textContent = "Moved";
+    } else {
+      qBadge.textContent = totals.count + " ready";
+    }
+
+    document.getElementById("btn-open-review-from-folders").textContent =
+      "Go to Review (" + reviewTotal + ")";
+  }
+
+  /* ---------------------------------------------------------
+     Render: Screen 1 (Folders & Scan)
+  --------------------------------------------------------- */
+  function renderFoldersScreen() {
+    const discBanner = document.getElementById("disconnected-banner");
+    const folderBCard = document.getElementById("folder-b-card");
+    const folderBBadge = document.getElementById("folder-b-badge");
+    const folderBMeta = document.getElementById("folder-b-meta");
+    const folderBPath = document.getElementById("folder-b-path");
+
+    const isDisc = state.demoState === "disconnected";
+    const isScan = state.demoState === "scanning";
+    const isEmpty = state.demoState === "empty";
+
+    discBanner.classList.toggle("hidden", !isDisc);
+    folderBCard.classList.toggle("disconnected", isDisc);
+
+    if (!state.folderBConnected) {
+      folderBPath.textContent = "(Optional — no second folder chosen)";
+      folderBBadge.textContent = "Optional";
+      folderBMeta.textContent = "Add a drive anytime";
+    } else {
+      folderBPath.textContent = samplePathsB[state.folderBPickIdx];
+      folderBBadge.textContent = isDisc ? "Disconnected" : "Connected";
+      folderBMeta.textContent = isDisc ? "Drive unplugged — progress saved" : "1,554 photos · 64 videos";
+    }
+
+    document.getElementById("folder-a-path").textContent = samplePathsA[state.folderAPickIdx];
+
+    const pTitle = document.getElementById("progress-title");
+    const pSub = document.getElementById("progress-subtitle");
+    const pFill = document.getElementById("progress-fill");
+    const pBarWrap = document.getElementById("progress-bar-wrap");
+    const btnPause = document.getElementById("btn-pause-resume");
+    const btnReview = document.getElementById("btn-progress-review");
+    const stageEls = document.querySelectorAll("#stages-grid .stage-box");
+
+    if (isScan || isDisc) {
+      const pct = isDisc ? 72 : state.scanPercent;
+      pFill.style.width = pct + "%";
+      pBarWrap.setAttribute("aria-valuenow", String(pct));
+      btnPause.classList.remove("hidden");
+      btnPause.textContent = (state.scanPaused || isDisc) ? "Resume" : "Pause";
+      btnReview.classList.add("hidden");
+
+      if (isDisc) {
+        pTitle.textContent = "Scan paused — waiting for F:\\Backup";
+        pSub.textContent = "Stage 4 of 4 · Plug the drive back in and click Resume — your progress is saved.";
+      } else if (state.scanPaused) {
+        pTitle.textContent = "Read-only scan paused (" + pct + "%)";
+        pSub.textContent = "Your progress is saved. Click Resume whenever you're ready.";
+      } else {
+        pTitle.textContent = "Running read-only scan (" + pct + "%)";
+        pSub.textContent = "Checking Goa Trip 2024 & F:\\Backup · Your photos are never changed.";
+      }
+
+      stageEls.forEach(el => {
+        const num = Number(el.dataset.stage);
+        const statusEl = el.querySelector(".stage-status");
+        el.classList.remove("done", "active");
+        if (num < 4) {
+          el.classList.add("done");
+          statusEl.textContent = "Done";
+        } else {
+          el.classList.add("active");
+          statusEl.textContent = isDisc ? "Waiting" : (state.scanPaused ? "Paused" : "In progress");
+        }
+      });
+    } else if (isEmpty) {
+      pFill.style.width = "100%";
+      pBarWrap.setAttribute("aria-valuenow", "100");
+      btnPause.classList.add("hidden");
+      btnReview.classList.remove("hidden");
+      pTitle.textContent = "Read-only scan complete";
+      pSub.textContent = "No duplicates found in these folders. Your photos were never changed.";
+      stageEls.forEach(el => {
+        el.classList.remove("active");
+        el.classList.add("done");
+        el.querySelector(".stage-status").textContent = "Done";
+      });
+    } else {
+      pFill.style.width = "100%";
+      pBarWrap.setAttribute("aria-valuenow", "100");
+      btnPause.classList.add("hidden");
+      btnReview.classList.remove("hidden");
+      pTitle.textContent = "Last read-only scan complete";
+      pSub.textContent = "Found 142 duplicate groups across 4,876 items. Your photos were never changed.";
+      stageEls.forEach(el => {
+        el.classList.remove("active");
+        el.classList.add("done");
+        el.querySelector(".stage-status").textContent = "Done";
+      });
+    }
+  }
+
+  /* ---------------------------------------------------------
+     Render: Screen 2 (Review Split Workspace)
+  --------------------------------------------------------- */
+  function renderReviewScreen() {
+    const emptyEl = document.getElementById("review-empty");
+    const splitEl = document.getElementById("review-split");
+
+    if (state.demoState === "empty") {
+      emptyEl.classList.remove("hidden");
+      splitEl.classList.add("hidden");
+      return;
+    }
+
+    emptyEl.classList.add("hidden");
+    splitEl.classList.remove("hidden");
+
+    // Filter pills
+    document.querySelectorAll(".filter-pill").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.filter === state.filter);
+    });
+
+    const filtered = getFilteredGroups();
+    if (filtered.length > 0 && !filtered.some(g => g.id === state.selectedGroupId)) {
+      state.selectedGroupId = filtered[0].id;
+    }
+
+    document.getElementById("queue-count-label").textContent =
+      filtered.length + " shown of " + (BASE_OTHER_GROUPS + groups.length);
+
+    // Render left sidebar list
+    const listEl = document.getElementById("group-list");
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="sidebar-more-note">No sample groups match that search.</div>`;
+    } else {
+      listEl.innerHTML = filtered.map(g => {
+        const isSel = g.id === state.selectedGroupId;
+        const badgeCls = g.status === "approved"
+          ? "badge badge-solid"
+          : (g.status === "skipped" ? "badge badge-dashed" : "badge");
+        return `<button type="button" class="group-item ${isSel ? "selected" : ""}" data-group-id="${g.id}" role="option" aria-selected="${isSel}">
+          <div class="mini-thumb">${miniThumbSvg(g.sketch)}</div>
+          <div style="min-width:0;">
+            <div class="group-item-top">
+              <span class="group-item-title">${g.title}</span>
+              <span class="group-item-savings">${formatMB(spaceFreedMB(g))}</span>
+            </div>
+            <div class="group-item-meta">
+              <span>${g.matchLabel}</span>
+              <span>${g.items.length} files</span>
+            </div>
+            <div class="group-item-footer">
+              <span class="small muted">${g.shortLabel}</span>
+              <span class="${badgeCls}">${statusLabel(g.status)}</span>
+            </div>
+          </div>
+        </button>`;
+      }).join("");
+    }
+
+    // Render right inspector
+    const group = groups.find(g => g.id === state.selectedGroupId) || groups[0];
+    renderInspector(group, filtered);
+  }
+
+  function renderInspector(group, filtered) {
+    const freed = formatMB(spaceFreedMB(group));
+    const statusCls = group.status === "approved"
+      ? "badge badge-solid"
+      : (group.status === "skipped" ? "badge badge-dashed" : "badge");
+
+    document.getElementById("insp-title").innerHTML =
+      `${group.title} <span class="badge">${group.matchLabel}</span> <span class="${statusCls}">${statusLabel(group.status)}</span>`;
+
+    document.getElementById("insp-sub").textContent =
+      `2 copies compared · Moving the unselected copy frees ${freed}`;
+
+    // Plain keeper reasoning
+    const keepItem = group.items[group.keepIndex];
+    const moveItem = group.items[group.keepIndex === 0 ? 1 : 0];
+    let reasonHtml = "";
+    if (group.keepIndex === group.defaultKeepIndex) {
+      reasonHtml = `<strong>Why we suggest keeping "${keepItem.name}":</strong> ${group.defaultReason}`;
+    } else {
+      reasonHtml = `<strong>Your choice:</strong> You chose to keep <code>${keepItem.name}</code> (${keepItem.sizeText}) and move <code>${moveItem.name}</code> (${moveItem.sizeText}) to quarantine. Click "Keep this instead" anytime to switch back.`;
+    }
+    if (group.disclosure) {
+      reasonHtml += `<div class="small muted" style="margin-top:5px;">Note: ${group.disclosure}</div>`;
+    }
+    document.getElementById("insp-reason-text").innerHTML = reasonHtml;
+
+    document.getElementById("insp-cues").innerHTML =
+      group.cues.map(c => `<span class="badge">${c}</span>`).join("");
+
+    // Side-by-side comparison cards
+    const grid = document.getElementById("insp-compare-grid");
+    grid.innerHTML = group.items.map((item, idx) => {
+      const isKeep = idx === group.keepIndex;
+      const topBadge = isKeep
+        ? `<span class="badge badge-solid">Keep · ${item.roleTag}</span>`
+        : `<span class="badge badge-dashed">Move to quarantine · ${item.roleTag}</span>`;
+      const footBtn = isKeep
+        ? `<span class="small"><strong>Keeping this copy</strong></span>`
+        : `<button type="button" class="btn btn-sm btn-keep-instead" data-idx="${idx}">Keep this instead</button>`;
+      const footRight = isKeep
+        ? `<span class="small muted">Stays in original folder</span>`
+        : `<span class="small muted">Frees ${item.sizeText}</span>`;
+
+      return `<article class="photo-card ${isKeep ? "is-keep" : "is-quarantine"}">
+        <div class="photo-card-bar">
+          ${topBadge}
+          <span class="small"><strong>${item.sizeText}</strong></span>
+        </div>
+        <div class="photo-sketch-wrap">
+          <div class="photo-sketch-frame">${svgSketch(group.sketch, item.variant)}</div>
+        </div>
+        <div class="photo-meta">
+          <div class="meta-row"><span class="meta-key">File</span><span class="meta-val">${item.name}</span></div>
+          <div class="meta-row"><span class="meta-key">Folder cue</span><span class="meta-val">${item.folderCue}</span></div>
+          <div class="meta-row"><span class="meta-key">Full path</span><span class="meta-val small muted">${item.folder}</span></div>
+          <div class="meta-row"><span class="meta-key">File size</span><span class="meta-val">${item.sizeText}</span></div>
+          <div class="meta-row"><span class="meta-key">Camera date</span><span class="meta-val">${item.dateText}</span></div>
+          <div class="meta-row"><span class="meta-key">Dimensions</span><span class="meta-val">${item.dims}</span></div>
+        </div>
+        <div class="photo-card-foot">
+          ${footBtn}
+          ${footRight}
+        </div>
+      </article>`;
+    }).join("");
+
+    // Action bar button states
+    const btnApprove = document.getElementById("btn-approve-group");
+    const btnSkip = document.getElementById("btn-skip-group");
+    btnApprove.textContent = group.status === "approved" ? "✓ Approved" : "Approve";
+    btnSkip.textContent = group.status === "skipped" ? "Skipped (both stay)" : "Skip group";
+
+    const curPos = filtered.findIndex(g => g.id === group.id);
+    document.getElementById("btn-prev-group").disabled = curPos <= 0;
+    document.getElementById("btn-next-group").disabled = curPos === -1 || curPos >= filtered.length - 1;
+  }
+
+  /* ---------------------------------------------------------
+     Render: Screen 3 (Quarantine & Undo)
+  --------------------------------------------------------- */
+  function renderQuarantineScreen() {
+    const emptyEl = document.getElementById("quarantine-empty");
+    const readyEl = document.getElementById("quarantine-ready-view");
+    const movedEl = document.getElementById("quarantine-moved-view");
+
+    if (state.demoState === "empty") {
+      emptyEl.classList.remove("hidden");
+      readyEl.classList.add("hidden");
+      movedEl.classList.add("hidden");
+      return;
+    }
+
+    emptyEl.classList.add("hidden");
+
+    if (state.quarantineMoved && state.movedSnapshot) {
+      readyEl.classList.add("hidden");
+      movedEl.classList.remove("hidden");
+      document.getElementById("moved-message").innerHTML =
+        `Moved ${state.movedSnapshot.count} copies to <code>_duplicates_review</code> (${state.movedSnapshot.spaceText} freed). Nothing was deleted — click Undo anytime to put them back.`;
+      return;
+    }
+
+    movedEl.classList.add("hidden");
+    readyEl.classList.remove("hidden");
+
+    const totals = getQuarantineTotals();
+    document.getElementById("q-metric-count").textContent = totals.count + " copies";
+    document.getElementById("q-metric-groups").textContent = "From " + totals.count + " approved groups";
+    document.getElementById("q-metric-space").textContent = formatMB(totals.mb);
+
+    const tbody = document.getElementById("q-table-body");
+    const rows = totals.sampleApproved.map(g => {
+      const keepItem = g.items[g.keepIndex];
+      const moveItem = g.items[g.keepIndex === 0 ? 1 : 0];
+      return `<tr>
+        <td><strong>${g.title}</strong><div class="small muted">${g.matchLabel}</div></td>
+        <td>${keepItem.name}<div class="small muted">${keepItem.folderCue}</div></td>
+        <td>${moveItem.name}<div class="small muted">${moveItem.folderCue}</div></td>
+        <td><strong>${formatMB(moveItem.sizeMB)}</strong></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <button type="button" class="btn btn-subtle btn-sm btn-q-inspect" data-id="${g.id}">Inspect</button>
+          <button type="button" class="btn btn-subtle btn-sm btn-q-unapprove" data-id="${g.id}">Remove</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    const otherRow = `<tr class="summary-row">
+      <td colspan="3">Plus ${BASE_OTHER_APPROVED} other approved copies from earlier in this scan</td>
+      <td><strong>${formatMB(BASE_OTHER_BYTES_MB)}</strong></td>
+      <td style="text-align:right;">Ready</td>
+    </tr>`;
+
+    tbody.innerHTML = rows + otherRow;
+  }
+
+  function renderAll() {
+    renderChrome();
+    renderFoldersScreen();
+    renderReviewScreen();
+    renderQuarantineScreen();
+  }
+
+  /* ---------------------------------------------------------
+     Simulated Scan Progress Interval (when in Scanning state)
+  --------------------------------------------------------- */
+  setInterval(() => {
+    if (state.demoState === "scanning" && !state.scanPaused) {
+      state.scanPercent = state.scanPercent >= 96 ? 72 : state.scanPercent + 2;
+      if (state.screen === "folders") {
+        renderFoldersScreen();
+      }
+    }
+  }, 1400);
+
+  /* ---------------------------------------------------------
+     Event Wiring
+  --------------------------------------------------------- */
+  // Top nav tabs
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.screen = btn.dataset.screen;
+      renderAll();
+    });
+  });
+
+  // Demo state switcher
+  document.querySelectorAll(".state-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.demoState = btn.dataset.state;
+      state.scanPaused = false;
+      if (state.demoState === "scanning") {
+        state.scanPercent = 72;
+        state.screen = "folders";
+      } else if (state.demoState === "disconnected") {
+        state.folderBConnected = true;
+        state.screen = "folders";
+      } else if (state.demoState === "empty") {
+        state.screen = "review";
+      }
+      renderAll();
+    });
+  });
+
+  // Folders & Scan actions
+  document.getElementById("btn-pick-a").addEventListener("click", () => {
+    state.folderAPickIdx = (state.folderAPickIdx + 1) % samplePathsA.length;
+    renderFoldersScreen();
+  });
+
+  document.getElementById("btn-pick-b").addEventListener("click", () => {
+    state.folderBConnected = true;
+    state.folderBPickIdx = (state.folderBPickIdx + 1) % samplePathsB.length;
+    renderFoldersScreen();
+  });
+
+  document.getElementById("btn-clear-b").addEventListener("click", () => {
+    state.folderBConnected = false;
+    if (state.demoState === "disconnected") state.demoState = "normal";
+    renderAll();
+  });
+
+  document.getElementById("btn-start-scan").addEventListener("click", () => {
+    state.demoState = "scanning";
+    state.scanPaused = false;
+    state.scanPercent = 68;
+    renderAll();
+  });
+
+  document.getElementById("btn-pause-resume").addEventListener("click", () => {
+    if (state.demoState === "disconnected") {
+      state.demoState = "scanning";
+      state.scanPaused = false;
+    } else {
+      state.scanPaused = !state.scanPaused;
+    }
+    renderAll();
+  });
+
+  document.getElementById("btn-banner-resume").addEventListener("click", () => {
+    state.demoState = "scanning";
+    state.scanPaused = false;
+    renderAll();
+  });
+
+  document.getElementById("btn-open-review-from-folders").addEventListener("click", () => {
+    state.screen = "review";
+    renderAll();
+  });
+
+  document.getElementById("btn-progress-review").addEventListener("click", () => {
+    state.screen = "review";
+    renderAll();
+  });
+
+  document.getElementById("btn-empty-choose").addEventListener("click", () => {
+    state.demoState = "normal";
+    state.screen = "folders";
+    renderAll();
+  });
+
+  // Review sidebar search & filters
+  document.getElementById("search-groups").addEventListener("input", e => {
+    state.search = e.target.value;
+    renderReviewScreen();
+  });
+
+  document.querySelectorAll(".filter-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.dataset.filter;
+      renderReviewScreen();
+    });
+  });
+
+  document.getElementById("btn-bulk-approve").addEventListener("click", () => {
+    let newlyApproved = 0;
+    groups.forEach(g => {
+      if (g.matchType === "exact" && g.status !== "approved") {
+        g.status = "approved";
+        newlyApproved++;
+      }
+    });
+    state.quarantineMoved = false;
+    const toast = document.getElementById("sidebar-toast");
+    document.getElementById("sidebar-toast-text").textContent = newlyApproved > 0
+      ? `Approved ${newlyApproved} exact copy group${newlyApproved > 1 ? "s" : ""}. Ready in Quarantine.`
+      : "All exact copy groups are already approved.";
+    toast.classList.remove("hidden");
+    renderAll();
+  });
+
+  document.getElementById("btn-close-sidebar-toast").addEventListener("click", () => {
+    document.getElementById("sidebar-toast").classList.add("hidden");
+  });
+
+  // Selecting a group in sidebar
+  document.getElementById("group-list").addEventListener("click", e => {
+    const item = e.target.closest(".group-item");
+    if (!item) return;
+    state.selectedGroupId = item.dataset.groupId;
+    renderReviewScreen();
+  });
+
+  // Swapping Keep / Move to quarantine live
+  document.getElementById("insp-compare-grid").addEventListener("click", e => {
+    const btn = e.target.closest(".btn-keep-instead");
+    if (!btn) return;
+    const group = groups.find(g => g.id === state.selectedGroupId);
+    if (!group) return;
+    group.keepIndex = Number(btn.dataset.idx);
+    state.quarantineMoved = false;
+    renderAll();
+  });
+
+  // Approve / Skip / Prev / Next
+  document.getElementById("btn-approve-group").addEventListener("click", () => {
+    const group = groups.find(g => g.id === state.selectedGroupId);
+    if (!group) return;
+    group.status = "approved";
+    state.quarantineMoved = false;
+    renderAll();
+  });
+
+  document.getElementById("btn-skip-group").addEventListener("click", () => {
+    const group = groups.find(g => g.id === state.selectedGroupId);
+    if (!group) return;
+    group.status = "skipped";
+    state.quarantineMoved = false;
+    renderAll();
+  });
+
+  document.getElementById("btn-prev-group").addEventListener("click", () => {
+    const filtered = getFilteredGroups();
+    const idx = filtered.findIndex(g => g.id === state.selectedGroupId);
+    if (idx > 0) {
+      state.selectedGroupId = filtered[idx - 1].id;
+      renderReviewScreen();
+    }
+  });
+
+  document.getElementById("btn-next-group").addEventListener("click", () => {
+    const filtered = getFilteredGroups();
+    const idx = filtered.findIndex(g => g.id === state.selectedGroupId);
+    if (idx >= 0 && idx < filtered.length - 1) {
+      state.selectedGroupId = filtered[idx + 1].id;
+      renderReviewScreen();
+    }
+  });
+
+  // Quarantine actions
+  document.getElementById("btn-back-to-review").addEventListener("click", () => {
+    state.screen = "review";
+    renderAll();
+  });
+
+  document.getElementById("q-table-body").addEventListener("click", e => {
+    const inspectBtn = e.target.closest(".btn-q-inspect");
+    if (inspectBtn) {
+      state.selectedGroupId = inspectBtn.dataset.id;
+      state.screen = "review";
+      renderAll();
+      return;
+    }
+    const removeBtn = e.target.closest(".btn-q-unapprove");
+    if (removeBtn) {
+      const g = groups.find(x => x.id === removeBtn.dataset.id);
+      if (g) {
+        g.status = "needs_review";
+        renderAll();
+      }
+    }
+  });
+
+  document.getElementById("btn-move-quarantine").addEventListener("click", () => {
+    const totals = getQuarantineTotals();
+    state.movedSnapshot = {
+      count: totals.count,
+      spaceText: formatMB(totals.mb)
+    };
+    state.quarantineMoved = true;
+    document.getElementById("undo-confirm-banner").classList.add("hidden");
+    document.getElementById("open-folder-toast").classList.add("hidden");
+    renderAll();
+  });
+
+  document.getElementById("btn-open-q-folder").addEventListener("click", () => {
+    document.getElementById("open-folder-toast").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-close-open-toast").addEventListener("click", () => {
+    document.getElementById("open-folder-toast").classList.add("hidden");
+  });
+
+  document.getElementById("btn-undo-move").addEventListener("click", () => {
+    const count = state.movedSnapshot ? state.movedSnapshot.count : 48;
+    state.quarantineMoved = false;
+    state.movedSnapshot = null;
+    document.getElementById("undo-confirm-text").textContent =
+      `Undo complete — all ${count} copies were put back in their original folders.`;
+    document.getElementById("undo-confirm-banner").classList.remove("hidden");
+    renderAll();
+  });
+
+  document.getElementById("btn-dismiss-undo").addEventListener("click", () => {
+    document.getElementById("undo-confirm-banner").classList.add("hidden");
+  });
+
+  // Initial render
+  renderAll();
+})();
+</script>
+</body>
+</html>

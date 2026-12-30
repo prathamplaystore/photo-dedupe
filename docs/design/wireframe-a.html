@@ -1,0 +1,2777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>photodedupe — Wireframe A: Guided Wizard + Focus Card</title>
+  <style>
+    :root {
+      --bg-page: #f0f0f0;
+      --bg-surface: #fafafa;
+      --bg-card: #ffffff;
+      --bg-muted: #f0f0f0;
+      --bg-subtle: #e0e0e0;
+      --border-light: #e0e0e0;
+      --border-mid: #bdbdbd;
+      --border-dark: #555555;
+      --text-primary: #111111;
+      --text-secondary: #555555;
+      --text-muted: #666666;
+      --ink: #111111;
+      --radius: 6px;
+      --radius-sm: 4px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Wireframe State Switcher Bar */
+    .wf-bar {
+      background: #e0e0e0;
+      border-bottom: 1px dashed #555555;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: #111111;
+    }
+
+    .wf-bar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .wf-label {
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wf-tag {
+      font-weight: 600;
+      font-size: 11px;
+      padding: 2px 6px;
+      border: 1px dashed #555555;
+      background: #fafafa;
+      border-radius: 3px;
+    }
+
+    .wf-states {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wf-states-label {
+      color: #555555;
+      margin-right: 4px;
+      font-weight: 600;
+    }
+
+    .wf-pill {
+      appearance: none;
+      border: 1px solid #555555;
+      background: #fafafa;
+      color: #111111;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .wf-pill:hover {
+      background: #f0f0f0;
+    }
+
+    .wf-pill.active {
+      background: #111111;
+      color: #fafafa;
+      border-color: #111111;
+      font-weight: 600;
+    }
+
+    /* Main Application Shell */
+    .app-wrap {
+      max-width: 1040px;
+      margin: 20px auto 96px;
+      padding: 0 16px;
+    }
+
+    .app-shell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* Header & Stepper */
+    .app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-light);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border: 1.5px solid #111111;
+      background: #f0f0f0;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      border: 1px dashed var(--border-mid);
+      background: var(--bg-surface);
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    /* 4-Step Guided Stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .step-btn {
+      appearance: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-mid);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn:hover {
+      border-color: #111111;
+      color: #111111;
+    }
+
+    .step-btn.active {
+      background: #111111;
+      color: #fafafa;
+      border-color: #111111;
+      font-weight: 600;
+    }
+
+    .step-btn.done {
+      background: #f0f0f0;
+      border-color: #555555;
+      color: #111111;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+    }
+
+    .step-arrow {
+      color: var(--border-mid);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    /* Screen Container */
+    .screen {
+      display: none;
+      padding: 28px 32px 36px;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .screen-intro {
+      margin-bottom: 24px;
+    }
+
+    .screen-intro h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .screen-intro p {
+      margin: 0;
+      color: var(--text-secondary);
+      max-width: 680px;
+    }
+
+    /* Reusable Wireframe Primitives */
+    .box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .box-dashed {
+      background: var(--bg-surface);
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    .box-muted {
+      background: var(--bg-muted);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    .btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #111111;
+      background: var(--bg-card);
+      color: #111111;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f0f0f0;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: #111111;
+      color: #fafafa;
+      border-color: #111111;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #333333;
+    }
+
+    .btn-secondary {
+      background: #fafafa;
+      color: #111111;
+      border: 1px solid #555555;
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 12px;
+    }
+
+    .btn-link {
+      appearance: none;
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: #111111;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .btn-link:hover {
+      color: #555555;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: #f0f0f0;
+      border: 1px solid #e0e0e0;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .disclosure {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border-mid);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* SCREEN 1: PICK FOLDERS */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+      max-width: 640px;
+    }
+
+    .mode-card {
+      text-align: left;
+      appearance: none;
+      font-family: var(--font-sans);
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .mode-card:hover {
+      border-color: #111111;
+    }
+
+    .mode-card.active {
+      border: 2px solid #111111;
+      background: #fafafa;
+    }
+
+    .radio-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid #555555;
+      margin-top: 2px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mode-card.active .radio-dot {
+      border-color: #111111;
+    }
+
+    .mode-card.active .radio-dot::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #111111;
+    }
+
+    .mode-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #111111;
+      margin-bottom: 2px;
+    }
+
+    .mode-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .folder-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .folder-grid.single {
+      grid-template-columns: minmax(0, 640px);
+    }
+
+    .folder-picker {
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-dark);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .folder-picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .folder-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .folder-path-box {
+      background: #f0f0f0;
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #111111;
+      word-break: break-all;
+    }
+
+    .folder-picker-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .reassure-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 20px;
+      padding: 16px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+    }
+
+    .reassure-note {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+    }
+
+    .icon-badge {
+      width: 28px;
+      height: 28px;
+      border: 1px solid #555555;
+      background: #f0f0f0;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .resume-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* SCREEN 2: SCAN PROGRESS */
+    .error-banner {
+      display: none;
+      background: #fafafa;
+      border: 2px solid #111111;
+      border-left-width: 6px;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    .error-banner-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .error-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .error-body {
+      font-size: 13.5px;
+      color: #111111;
+    }
+
+    .scan-stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stage-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    .stage-row.active {
+      border-color: #111111;
+    }
+
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .stage-name {
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-status {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      height: 10px;
+      background: #e0e0e0;
+      border: 1px solid #bdbdbd;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #111111;
+      transition: width 0.25s linear;
+    }
+
+    .stage-row.paused .progress-fill {
+      background: #999999;
+    }
+
+    .scan-controls {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .scan-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .scan-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* SCREEN 3: REVIEW FOCUS CARD */
+    .review-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .filter-pill:hover {
+      border-color: #111111;
+      color: #111111;
+    }
+
+    .filter-pill.active {
+      background: #111111;
+      color: #fafafa;
+      border-color: #111111;
+      font-weight: 600;
+    }
+
+    .group-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .group-counter {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 92px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bulk-panel {
+      background: #f0f0f0;
+      border: 1px dashed #555555;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .bulk-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bulk-row + .bulk-row {
+      padding-top: 10px;
+      border-top: 1px dashed #bdbdbd;
+    }
+
+    .bulk-actions-pair {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pref-btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #555555;
+      background: #fafafa;
+      color: #111111;
+      cursor: pointer;
+    }
+
+    .pref-btn:hover {
+      background: #e8e8e8;
+      border-color: #111111;
+    }
+
+    .pref-btn.active {
+      background: #111111;
+      color: #fafafa;
+      border-color: #111111;
+    }
+
+    /* Double-confirmation modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.45);
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      background: #ffffff;
+      border: 2px solid #111111;
+      border-radius: var(--radius);
+      padding: 22px 24px;
+    }
+
+    .modal-box h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-sub {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .modal-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .modal-card {
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: #fafafa;
+      font-size: 13px;
+    }
+
+    .modal-card.keep-box {
+      border: 2px solid #111111;
+      background: #ffffff;
+    }
+
+    .modal-card.quarantine-box {
+      border: 1.5px dashed #555555;
+      background: #f0f0f0;
+    }
+
+    .modal-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .pref-confirm-box {
+      background: var(--bg-card);
+      border: 1.5px solid #111111;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .pref-confirm-head {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .pref-confirm-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .pref-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* Focus Card Stage */
+    .focus-stage {
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .focus-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .focus-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .focus-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .match-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 3px;
+      border: 1px solid #555555;
+      background: #f0f0f0;
+      color: #111111;
+    }
+
+    .skipped-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 3px;
+      border: 1px dashed #111111;
+      background: #fafafa;
+      color: #111111;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .photo-card {
+      border: 1.5px solid var(--border-mid);
+      border-radius: var(--radius);
+      background: var(--bg-surface);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .photo-card.is-keep {
+      border: 2px solid #111111;
+      background: #ffffff;
+    }
+
+    .photo-card.is-quarantine {
+      border: 1.5px dashed #555555;
+      background: #f7f7f7;
+    }
+
+    .photo-card.is-skipped {
+      border: 1.5px solid #bdbdbd;
+      background: #fafafa;
+    }
+
+    .card-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .status-badge.keep {
+      background: #111111;
+      color: #fafafa;
+      border: 1px solid #111111;
+    }
+
+    .status-badge.quarantine {
+      background: #e0e0e0;
+      color: #111111;
+      border: 1px dashed #555555;
+    }
+
+    .status-badge.skipped {
+      background: #f0f0f0;
+      color: #555555;
+      border: 1px solid #bdbdbd;
+    }
+
+    .role-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .sketch-frame {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #f0f0f0;
+      border: 1px solid #bdbdbd;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sketch-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .sketch-size-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: #fafafa;
+      border: 1px solid #555555;
+      color: #111111;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    .file-title {
+      font-weight: 700;
+      font-size: 14px;
+      word-break: break-all;
+    }
+
+    .file-path {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .cue-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 2px 0;
+    }
+
+    .cue-chip {
+      font-size: 12px;
+      padding: 3px 8px;
+      background: #f0f0f0;
+      border: 1px solid #bdbdbd;
+      border-radius: 3px;
+      color: #111111;
+    }
+
+    .cue-chip.strong {
+      border-color: #555555;
+      font-weight: 600;
+      background: #fafafa;
+    }
+
+    .card-footer-action {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .keep-note {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .focus-footer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .why-note {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Empty State Card */
+    .empty-card {
+      display: none;
+      background: var(--bg-card);
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+    }
+
+    .empty-card.visible {
+      display: block;
+    }
+
+    .empty-sketch {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 16px;
+    }
+
+    .empty-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .empty-card p {
+      margin: 0 auto 20px;
+      max-width: 440px;
+      color: var(--text-secondary);
+    }
+
+    /* Sticky Bottom Bar (Step 3 only) */
+    .sticky-bar {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fafafa;
+      border-top: 2px solid #111111;
+      padding: 12px 16px;
+      z-index: 20;
+    }
+
+    .sticky-bar.visible {
+      display: block;
+    }
+
+    .sticky-inner {
+      max-width: 1008px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sticky-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 14px;
+    }
+
+    .sticky-stat {
+      font-weight: 700;
+    }
+
+    .sticky-sub {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* SCREEN 4: QUARANTINE & UNDO */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #111111;
+    }
+
+    .stat-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .safety-box {
+      background: #f0f0f0;
+      border: 1.5px solid #111111;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .safety-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .plan-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 22px;
+      font-size: 13px;
+    }
+
+    .plan-table th,
+    .plan-table td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .plan-table th {
+      background: #f0f0f0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .plan-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .confirm-box {
+      background: var(--bg-card);
+      border: 2px solid #111111;
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    .confirm-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 14px;
+      border: 2px solid #111111;
+      border-radius: 50%;
+      background: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .confirm-box h2 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .confirm-box p {
+      margin: 0 auto 20px;
+      max-width: 580px;
+      color: #111111;
+      font-size: 14.5px;
+    }
+
+    .confirm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .toast-note {
+      display: none;
+      margin-top: 16px;
+      padding: 10px 14px;
+      background: #f0f0f0;
+      border: 1px dashed #555555;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: #111111;
+    }
+
+    .toast-note.visible {
+      display: inline-block;
+    }
+
+    @media (max-width: 780px) {
+      .screen {
+        padding: 20px 16px 28px;
+      }
+      .app-header {
+        padding: 14px 16px;
+      }
+      .mode-switch,
+      .folder-grid,
+      .compare-grid,
+      .summary-grid,
+      .pref-choice-grid,
+      .modal-split {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Wireframe Demo State Switcher Bar -->
+  <div class="wf-bar" role="region" aria-label="Wireframe demo controls">
+    <div class="wf-bar-inner">
+      <div class="wf-label">
+        <span>Wireframe A</span>
+        <span class="wf-tag">Guided Wizard + Focus Card</span>
+      </div>
+      <div class="wf-states">
+        <span class="wf-states-label">Demo states:</span>
+        <button type="button" class="wf-pill active" data-demo="normal">Normal</button>
+        <button type="button" class="wf-pill" data-demo="empty">Empty state</button>
+        <button type="button" class="wf-pill" data-demo="disconnected">Drive disconnected error</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Centered App Shell (max-width 1040px) -->
+  <div class="app-wrap">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <rect x="2" y="4" width="10" height="10" stroke="#111" stroke-width="1.5" fill="#fff"/>
+              <rect x="6" y="2" width="10" height="10" stroke="#111" stroke-width="1.5" fill="#f0f0f0"/>
+              <line x1="8" y1="9" x2="11" y2="6" stroke="#555" stroke-width="1.2"/>
+              <line x1="11" y1="6" x2="14" y2="9" stroke="#555" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <span class="brand-name">photodedupe</span>
+          <span class="brand-meta">100% offline · Read-only scan</span>
+        </div>
+
+        <nav class="stepper" aria-label="Guided steps">
+          <button type="button" class="step-btn active" data-step="1">
+            <span class="step-num">1</span> Pick folders
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="2">
+            <span class="step-num">2</span> Scan
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="3">
+            <span class="step-num">3</span> Review
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="4">
+            <span class="step-num">4</span> Quarantine
+          </button>
+        </nav>
+      </header>
+
+      <!-- ========================================================= -->
+      <!-- STEP 1: PICK FOLDERS                                      -->
+      <!-- ========================================================= -->
+      <section class="screen active" id="screen-1" aria-label="Step 1: Pick folders">
+        <div class="screen-intro">
+          <h1>Pick the folders you want to check</h1>
+          <p>Start with one folder, or compare your computer against an external drive. Nothing moves until you review and approve the plan.</p>
+        </div>
+
+        <div class="mode-switch" role="radiogroup" aria-label="Folder scan mode">
+          <button type="button" class="mode-card" id="mode-one" role="radio" aria-checked="false">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <div>
+              <div class="mode-title">1 folder</div>
+              <div class="mode-desc">Find duplicate photos inside a single folder and its subfolders.</div>
+            </div>
+          </button>
+          <button type="button" class="mode-card active" id="mode-two" role="radio" aria-checked="true">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <div>
+              <div class="mode-title">2 folders or drives</div>
+              <div class="mode-desc">Compare your main library against an external drive or backup folder.</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="folder-grid" id="folder-grid">
+          <div class="folder-picker">
+            <div class="folder-picker-head">
+              <span class="folder-label">Folder 1 · Main library</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="change-folder-1">Choose folder…</button>
+            </div>
+            <div class="folder-path-box" id="folder-1-path">C:\Users\Maya\Pictures\Goa Trip 2024</div>
+            <div class="folder-picker-foot">
+              <span>Includes subfolders · Read-only</span>
+              <span>~1,420 items</span>
+            </div>
+          </div>
+
+          <div class="folder-picker" id="folder-2-box">
+            <div class="folder-picker-head">
+              <span class="folder-label">Folder 2 · Backup or external drive</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="change-folder-2">Choose folder…</button>
+            </div>
+            <div class="folder-path-box" id="folder-2-path">F:\Backup</div>
+            <div class="folder-picker-foot">
+              <span>External USB drive · Read-only</span>
+              <span>~2,180 items</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="reassure-strip">
+          <div class="reassure-note">
+            <span class="icon-badge" aria-hidden="true">✓</span>
+            <div>
+              <strong>Read-only — your photos will not be changed.</strong><br />
+              <span style="color: var(--text-secondary); font-size: 13px;">Everything runs locally on your computer. Nothing is uploaded or removed.</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="start-scan-btn">Start read-only scan →</button>
+        </div>
+
+        <div class="resume-row">
+          <span>Returning from an earlier session?</span>
+          <button type="button" class="btn-link" id="resume-last-scan-btn">Resume last scan (48 copies ready to review)</button>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>Mac &amp; Windows · Works 100% offline</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 2: SCAN PROGRESS                                     -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-2" aria-label="Step 2: Scan progress">
+        <div class="screen-intro">
+          <h1 id="scan-heading">Scanning your folders (read-only)</h1>
+          <p id="scan-subheading">Checking <span class="mono" id="scan-paths-summary">Goa Trip 2024 &amp; F:\Backup</span>. You can pause anytime — your progress is saved locally.</p>
+        </div>
+
+        <!-- Disconnected Drive Error State -->
+        <div class="error-banner" id="drive-error-banner" role="alert">
+          <div class="error-banner-head">
+            <div>
+              <div class="error-title">Drive disconnected — scan paused safely</div>
+              <div class="error-body">
+                Couldn't reach <span class="mono">F:\Backup</span> because the drive was disconnected. Plug it back in and click Resume — your progress is saved.
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="error-resume-btn">Resume scan</button>
+          </div>
+        </div>
+
+        <div class="scan-stage-list" id="scan-stage-list">
+          <div class="stage-row" id="stage-0">
+            <div class="stage-top">
+              <div class="stage-name"><span id="stage-icon-0">○</span> 1. Finding photos &amp; videos</div>
+              <div class="stage-status" id="stage-status-0">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="stage-bar-0"></div></div>
+          </div>
+
+          <div class="stage-row" id="stage-1">
+            <div class="stage-top">
+              <div class="stage-name"><span id="stage-icon-1">○</span> 2. Checking exact copies</div>
+              <div class="stage-status" id="stage-status-1">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="stage-bar-1"></div></div>
+          </div>
+
+          <div class="stage-row" id="stage-2">
+            <div class="stage-top">
+              <div class="stage-name"><span id="stage-icon-2">○</span> 3. Reading photo dates</div>
+              <div class="stage-status" id="stage-status-2">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="stage-bar-2"></div></div>
+          </div>
+
+          <div class="stage-row" id="stage-3">
+            <div class="stage-top">
+              <div class="stage-name"><span id="stage-icon-3">○</span> 4. Spotting smaller &amp; similar copies</div>
+              <div class="stage-status" id="stage-status-3">Waiting…</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="stage-bar-3"></div></div>
+          </div>
+        </div>
+
+        <div class="scan-controls">
+          <div class="scan-meta" id="scan-meta-text">Read-only scan in progress — 0 files modified.</div>
+          <div class="scan-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="toggle-disconnect-btn">Simulate drive disconnect</button>
+            <button type="button" class="btn btn-secondary" id="pause-scan-btn">Pause</button>
+            <button type="button" class="btn btn-primary" id="continue-review-btn">Continue to Review →</button>
+          </div>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>Read-only — your photos will not be changed</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 3: REVIEW (FOCUS CARD)                               -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-3" aria-label="Step 3: Review duplicates">
+        <div class="screen-intro">
+          <h1>Review one group at a time</h1>
+          <p>We suggest the best original to <strong>Keep</strong> and mark the extra copy to <strong>Move to quarantine</strong>. Swap or skip any group — nothing moves until Step 4.</p>
+        </div>
+
+        <!-- Empty State View -->
+        <div class="empty-card" id="review-empty-state">
+          <svg class="empty-sketch" viewBox="0 0 84 84" fill="none" aria-hidden="true">
+            <rect x="10" y="14" width="64" height="52" rx="4" stroke="#555" stroke-width="1.5" stroke-dasharray="4 3" fill="#f0f0f0"/>
+            <circle cx="42" cy="40" r="14" stroke="#111" stroke-width="1.5" fill="#fff"/>
+            <path d="M36 40l4 4 8-9" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h2>All clear</h2>
+          <p>No duplicates found in these folders. Your photos were never changed.</p>
+          <button type="button" class="btn btn-primary" id="empty-pick-again-btn">Pick different folders</button>
+        </div>
+
+        <!-- Normal Focus Review View -->
+        <div id="review-normal-view">
+          <div class="review-toolbar">
+            <div class="filter-pills" role="tablist" aria-label="Filter duplicate groups">
+              <button type="button" class="filter-pill active" data-filter="all">All (<span id="count-all">4</span>)</button>
+              <button type="button" class="filter-pill" data-filter="exact">Exact copies (<span id="count-exact">2</span>)</button>
+              <button type="button" class="filter-pill" data-filter="similar">Smaller &amp; similar (<span id="count-similar">2</span>)</button>
+            </div>
+
+            <div class="group-nav">
+              <button type="button" class="btn btn-secondary btn-sm" id="prev-group-btn">← Prev</button>
+              <span class="group-counter" id="group-counter">Group 1 of 4</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="next-group-btn">Next →</button>
+            </div>
+          </div>
+
+          <div class="bulk-panel" id="bulk-panel">
+            <div class="bulk-row">
+              <span id="bulk-exact-text">
+                <strong>44 other exact copies</strong> are byte-for-byte identical (pre-matched to keep the original).
+              </span>
+              <button type="button" class="btn btn-secondary btn-sm" id="bulk-approve-exact-btn">Bulk exact copies approved ✓</button>
+            </div>
+            <div class="bulk-row">
+              <span id="bulk-similar-text">
+                <strong>18 other smaller &amp; similar copies</strong> (like WhatsApp forwards) — pick one to bulk-approve:
+              </span>
+              <div class="bulk-actions-pair" role="group" aria-label="Bulk approve smaller and similar copies">
+                <button type="button" class="pref-btn" id="bulk-keep-originals-btn" data-similar-action="original">Keep all originals · Recommended</button>
+                <button type="button" class="pref-btn" id="bulk-keep-smaller-btn" data-similar-action="smaller">Keep all smaller / compressed copies</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Single Focus Card Stage -->
+          <div class="focus-stage" id="focus-stage">
+            <div class="focus-header">
+              <div class="focus-title-wrap">
+                <h2 class="focus-title" id="group-title">Goa sunset beach photo</h2>
+                <span class="match-tag" id="group-match-tag">Smaller copy · 4.2 MB vs 180 KB</span>
+                <span class="skipped-tag" id="group-skipped-tag" style="display:none;">Skipped — keeping both copies</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="skip-group-btn">Skip group</button>
+            </div>
+
+            <div class="compare-grid" id="compare-grid">
+              <!-- Rendered dynamically by JS -->
+            </div>
+
+            <div class="focus-footer">
+              <div class="why-note" id="group-why-note">
+                Suggested original: larger camera photo with original date in a named folder.
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="footer-prev-btn">← Previous group</button>
+                <button type="button" class="btn btn-primary btn-sm" id="footer-next-btn">Looks good, next →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <span>Tip: Click "Keep this instead" on any copy to swap what stays.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 4: QUARANTINE & UNDO                                 -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-4" aria-label="Step 4: Quarantine and Undo">
+        <!-- Pre-Move Review Summary -->
+        <div id="quarantine-plan-view">
+          <div class="screen-intro">
+            <h1>Review your quarantine plan</h1>
+            <p>Approved copies will be moved safely into <span class="mono">_duplicates_review</span>. You can inspect them later or undo everything in one click.</p>
+          </div>
+
+          <div class="summary-grid">
+            <div class="stat-box">
+              <div class="stat-label">Copies to move</div>
+              <div class="stat-value" id="plan-copies-count">48 copies</div>
+              <div class="stat-sub" id="plan-skipped-note">0 sample groups skipped</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Space to free</div>
+              <div class="stat-value" id="plan-space-freed">1.8 GB</div>
+              <div class="stat-sub">Original copy kept in every group</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Quarantine folder</div>
+              <div class="stat-value" style="font-size:16px; margin-top:4px; font-family:var(--font-mono);">_duplicates_review</div>
+              <div class="stat-sub" id="plan-dest-path">Inside C:\Users\Maya\Pictures</div>
+            </div>
+          </div>
+
+          <div class="pref-confirm-box" id="quarantine-pref-confirm">
+            <div class="pref-confirm-head">Confirm choice for smaller &amp; similar photos before moving</div>
+            <div class="pref-confirm-sub" id="quarantine-pref-sub">
+              You have smaller &amp; similar groups in this plan (such as full-size camera photos paired with smaller WhatsApp copies). Confirm which version stays in your folders:
+            </div>
+            <div class="pref-choice-grid" role="radiogroup" aria-label="Confirm keep preference before quarantine">
+              <button type="button" class="mode-card active" id="confirm-keep-original" role="radio" aria-checked="true">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep originals (full quality) · Recommended</div>
+                  <div class="mode-desc">Keeps larger original photos with camera dates; moves smaller/compressed copies to quarantine.</div>
+                </div>
+              </button>
+              <button type="button" class="mode-card" id="confirm-keep-smaller" role="radio" aria-checked="false">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep smaller / compressed copies</div>
+                  <div class="mode-desc">Keeps smaller copies to free maximum space; moves larger originals to quarantine (reversible with Undo).</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="safety-box">
+            <span class="icon-badge" aria-hidden="true">✓</span>
+            <div>
+              <div class="safety-title">Every group keeps at least one copy. Nothing is deleted.</div>
+              <div style="font-size: 13px; color: var(--text-secondary);">
+                Files are only moved into <span class="mono">_duplicates_review</span> with their original folder names preserved so Undo can put every file back in its exact spot.
+              </div>
+            </div>
+          </div>
+
+          <table class="plan-table" aria-label="Quarantine breakdown">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Groups</th>
+                <th>Action</th>
+                <th>Space</th>
+              </tr>
+            </thead>
+            <tbody id="plan-table-body">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <button type="button" class="btn btn-secondary" id="back-to-review-btn">← Back to review</button>
+            <button type="button" class="btn btn-primary" id="move-to-quarantine-btn">Move to quarantine</button>
+          </div>
+        </div>
+
+        <!-- Post-Move Confirmation View -->
+        <div id="quarantine-done-view" style="display:none;">
+          <div class="confirm-box">
+            <div class="confirm-icon" aria-hidden="true">✓</div>
+            <h2>Copies safely moved to quarantine</h2>
+            <p id="confirm-message">
+              Moved 48 copies to <span class="mono">_duplicates_review</span> (1.8 GB freed). Nothing was deleted — click Undo anytime to put them back.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="open-quarantine-btn">Open quarantine folder</button>
+              <button type="button" class="btn btn-secondary" id="undo-move-btn">Undo last move</button>
+            </div>
+            <div class="toast-note" id="quarantine-toast"></div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <button type="button" class="btn-link" id="start-new-scan-btn">Start another read-only scan</button>
+          </div>
+        </div>
+
+        <!-- Undo Complete View -->
+        <div id="quarantine-undone-view" style="display:none;">
+          <div class="confirm-box">
+            <div class="confirm-icon" aria-hidden="true">↺</div>
+            <h2>Undo complete — everything is back where it started</h2>
+            <p id="undo-message">
+              Restored all 48 copies from <span class="mono">_duplicates_review</span> to their original folders. Nothing was lost.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="after-undo-review-btn">Back to review</button>
+              <button type="button" class="btn btn-secondary" id="after-undo-plan-btn">View quarantine plan again</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Double-Confirmation Modal for Bulk Smaller & Similar Choice -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-box">
+      <h3 id="confirm-modal-title">Confirm before approving smaller &amp; similar copies</h3>
+      <p class="modal-sub" id="confirm-modal-sub">
+        Please double-check what stays in your folders and what moves to <span class="mono">_duplicates_review</span>. Nothing is deleted and you can Undo anytime.
+      </p>
+      <div class="modal-split">
+        <div class="modal-card keep-box">
+          <div class="modal-card-label">✓ Kept in your folders</div>
+          <div id="modal-kept-text"></div>
+        </div>
+        <div class="modal-card quarantine-box">
+          <div class="modal-card-label">→ Moved to quarantine</div>
+          <div id="modal-quarantined-text"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="modal-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="modal-confirm-btn">Confirm choice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Bottom Bar for Step 3 -->
+  <div class="sticky-bar" id="sticky-bar" role="region" aria-label="Review summary bar">
+    <div class="sticky-inner">
+      <div class="sticky-summary">
+        <span class="sticky-stat" id="sticky-count">48 copies approved to quarantine</span>
+        <span class="sticky-sub" id="sticky-space">1.8 GB to free · Nothing deleted</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="go-quarantine-plan-btn">Review quarantine plan →</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ============================================================
+      // Inline Greyscale Sketch SVG Generators (100% self-contained)
+      // ============================================================
+      function svgBeach(variant) {
+        const lowRes = variant === "small";
+        return `
+          <svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wireframe beach photo sketch">
+            <rect width="320" height="240" fill="${lowRes ? '#e8e8e8' : '#f4f4f4'}"/>
+            <rect x="0" y="152" width="320" height="88" fill="#e0e0e0"/>
+            <line x1="0" y1="152" x2="320" y2="152" stroke="#555" stroke-width="1.5"/>
+            <circle cx="228" cy="76" r="26" fill="#fafafa" stroke="#555" stroke-width="1.5" ${lowRes ? 'stroke-dasharray="4 3"' : ''}/>
+            <path d="M0 176 Q80 164 160 176 T320 172" fill="none" stroke="#888" stroke-width="1.5"/>
+            <path d="M24 202 Q110 190 210 204 T320 198" fill="none" stroke="#999" stroke-width="1.2"/>
+            <!-- Palm silhouette sketch -->
+            <path d="M84 222 Q94 148 112 96" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>
+            <path d="M112 96 Q76 80 50 96" fill="none" stroke="#333" stroke-width="2.5"/>
+            <path d="M112 96 Q84 62 66 56" fill="none" stroke="#333" stroke-width="2.5"/>
+            <path d="M112 96 Q138 68 164 78" fill="none" stroke="#333" stroke-width="2.5"/>
+            <path d="M112 96 Q146 92 168 114" fill="none" stroke="#333" stroke-width="2.5"/>
+            ${lowRes ? '<rect x="14" y="14" width="136" height="22" rx="3" fill="#fafafa" stroke="#555" stroke-dasharray="3 2"/><text x="22" y="29" font-size="11" fill="#333" font-family="sans-serif">Compressed copy</text>' : '<rect x="14" y="14" width="118" height="22" rx="3" fill="#fafafa" stroke="#111"/><text x="22" y="29" font-size="11" fill="#111" font-weight="bold" font-family="sans-serif">Sharp original</text>'}
+          </svg>
+        `;
+      }
+
+      function svgMountains(label) {
+        return `
+          <svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wireframe mountain trip photo sketch">
+            <rect width="320" height="240" fill="#f2f2f2"/>
+            <polygon points="18,195 108,74 196,195" fill="#e0e0e0" stroke="#444" stroke-width="1.5"/>
+            <polygon points="118,195 212,58 304,195" fill="#d8d8d8" stroke="#333" stroke-width="1.5"/>
+            <polyline points="86,104 108,118 128,101" fill="none" stroke="#fafafa" stroke-width="2"/>
+            <polyline points="188,92 212,108 236,92" fill="none" stroke="#fafafa" stroke-width="2"/>
+            <rect x="0" y="195" width="320" height="45" fill="#e6e6e6" stroke="#555" stroke-width="1"/>
+            <circle cx="64" cy="54" r="16" fill="#fafafa" stroke="#777" stroke-width="1.2"/>
+            <rect x="14" y="14" width="152" height="22" rx="3" fill="#fafafa" stroke="#555"/>
+            <text x="22" y="29" font-size="11" fill="#111" font-family="sans-serif">${label}</text>
+          </svg>
+        `;
+      }
+
+      function svgCafePortrait(variant) {
+        const isResaved = variant === "resaved";
+        return `
+          <svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wireframe portrait sketch">
+            <rect width="320" height="240" fill="${isResaved ? '#ebebeb' : '#f5f5f5'}"/>
+            <!-- Window frame -->
+            <rect x="24" y="34" width="96" height="118" fill="#fafafa" stroke="#999" stroke-width="1.2"/>
+            <line x1="72" y1="34" x2="72" y2="152" stroke="#bbb" stroke-width="1"/>
+            <line x1="24" y1="93" x2="120" y2="93" stroke="#bbb" stroke-width="1"/>
+            <!-- Person sketch -->
+            <circle cx="196" cy="96" r="28" fill="#e0e0e0" stroke="#222" stroke-width="1.8"/>
+            <path d="M142 206 C146 154 246 154 250 206" fill="#d6d6d6" stroke="#222" stroke-width="1.8"/>
+            <!-- Table + cup -->
+            <line x1="0" y1="206" x2="320" y2="206" stroke="#333" stroke-width="2"/>
+            <rect x="114" y="180" width="24" height="26" rx="2" fill="#fafafa" stroke="#444" stroke-width="1.4"/>
+            <path d="M138 186 Q146 192 138 198" fill="none" stroke="#444" stroke-width="1.4"/>
+            <rect x="14" y="14" width="140" height="22" rx="3" fill="#fafafa" stroke="${isResaved ? '#555' : '#111'}" ${isResaved ? 'stroke-dasharray="3 2"' : ''}/>
+            <text x="22" y="29" font-size="11" fill="#111" font-family="sans-serif">${isResaved ? 'Re-saved .jpg copy' : 'Original iPhone .heic'}</text>
+          </svg>
+        `;
+      }
+
+      function svgVideoClip(label) {
+        return `
+          <svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wireframe video clip sketch">
+            <rect width="320" height="240" fill="#ebebeb"/>
+            <rect x="28" y="34" width="264" height="156" rx="4" fill="#fafafa" stroke="#555" stroke-width="1.5"/>
+            <circle cx="160" cy="112" r="28" fill="#e0e0e0" stroke="#111" stroke-width="1.8"/>
+            <polygon points="152,98 152,126 176,112" fill="#111"/>
+            <rect x="28" y="202" width="264" height="10" rx="3" fill="#e0e0e0" stroke="#888" stroke-width="1"/>
+            <rect x="28" y="202" width="96" height="10" rx="3" fill="#555"/>
+            <rect x="14" y="14" width="166" height="22" rx="3" fill="#fafafa" stroke="#555"/>
+            <text x="22" y="29" font-size="11" fill="#111" font-family="sans-serif">${label}</text>
+          </svg>
+        `;
+      }
+
+      // ============================================================
+      // Interactive State
+      // ============================================================
+      const BASE_BULK_EXACT_COUNT = 44;
+      const BASE_BULK_EXACT_MB = 1789.8; // + sample exact groups
+      const BASE_BULK_SIMILAR_COUNT = 18;
+      const BASE_BULK_SIMILAR_SMALLER_MB = 14.5; // moving the smaller WhatsApp copies
+      const BASE_BULK_SIMILAR_ORIGINAL_MB = 76.2; // moving the larger originals instead
+
+      const state = {
+        step: 1,
+        demoState: "normal", // 'normal' | 'empty' | 'disconnected'
+        folderMode: 2, // 1 or 2
+        folder1Index: 0,
+        folder2Index: 0,
+        folder1Options: [
+          "C:\\Users\\Maya\\Pictures\\Goa Trip 2024",
+          "/Users/maya/Pictures/Family Photos",
+          "C:\\Users\\Maya\\Pictures\\Phone Imports"
+        ],
+        folder2Options: [
+          "F:\\Backup",
+          "/Volumes/MyPassport/Photo Backup",
+          "D:\\Old Laptop Copy\\Pictures"
+        ],
+        scan: {
+          stage: 0,
+          pct: [0, 0, 0, 0],
+          running: false,
+          paused: false,
+          disconnected: false,
+          finished: false,
+          timer: null
+        },
+        filter: "all",
+        currentFilteredIndex: 0,
+        bulkExactApproved: true,
+        bulkSimilarApproved: false,
+        similarKeepPref: "original", // 'original' | 'smaller'
+        pendingPrefChoice: null,
+        pendingPrefSource: null, // 'review' | 'quarantine'
+        quarantineStatus: "plan", // 'plan' | 'done' | 'undone'
+        groups: [
+          {
+            id: "g1",
+            type: "similar",
+            title: "Goa sunset beach photo",
+            matchTag: "Smaller copy · 4.2 MB vs 180 KB",
+            whyNote: "Suggested original: full-size camera photo with original date inside a named folder.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                name: "IMG_4821.JPG",
+                path: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024\\IMG_4821.JPG",
+                sizeLabel: "4.2 MB",
+                sizeMB: 4.2,
+                cues: [
+                  { text: "Has camera date (14 Nov 2024)", strong: true },
+                  { text: "Named folder (Goa Trip 2024)", strong: true },
+                  { text: "4.2 MB · 4032 × 3024", strong: false }
+                ],
+                svg: svgBeach("original")
+              },
+              {
+                role: "Smaller copy",
+                name: "IMG-20241115-WA0014.jpg",
+                path: "F:\\Backup\\WhatsApp Images\\IMG-20241115-WA0014.jpg",
+                sizeLabel: "180 KB",
+                sizeMB: 0.18,
+                cues: [
+                  { text: "WhatsApp folder", strong: true },
+                  { text: "4.2 MB vs 180 KB (smaller copy)", strong: false },
+                  { text: "No camera date", strong: false }
+                ],
+                svg: svgBeach("small")
+              }
+            ]
+          },
+          {
+            id: "g2",
+            type: "exact",
+            title: "Manali cabin morning view",
+            matchTag: "Exact copy · Byte-for-byte identical",
+            whyNote: "Both files are 100% identical. Keeping the copy on your laptop and quarantining the duplicate backup.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                name: "DSC_1094.JPG",
+                path: "C:\\Users\\Maya\\Pictures\\Manali 2023\\DSC_1094.JPG",
+                sizeLabel: "3.8 MB",
+                sizeMB: 3.8,
+                cues: [
+                  { text: "Named folder (Manali 2023)", strong: true },
+                  { text: "Has camera date (22 Dec 2023)", strong: true },
+                  { text: "Main computer · 3.8 MB", strong: false }
+                ],
+                svg: svgMountains("Exact match · Laptop")
+              },
+              {
+                role: "Exact copy",
+                name: "DSC_1094 (1).JPG",
+                path: "F:\\Backup\\Unsorted\\DSC_1094 (1).JPG",
+                sizeLabel: "3.8 MB",
+                sizeMB: 3.8,
+                cues: [
+                  { text: "External drive (F:\\Backup)", strong: true },
+                  { text: "Unsorted backup folder", strong: false },
+                  { text: "Same size · 3.8 MB", strong: false }
+                ],
+                svg: svgMountains("Exact match · F:\\Backup")
+              }
+            ]
+          },
+          {
+            id: "g3",
+            type: "similar",
+            title: "Sunday coffee portrait",
+            matchTag: "Smaller copy · iPhone .heic vs re-saved .jpg",
+            whyNote: "Suggested original: original iPhone .heic file keeps full photo detail and camera date.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                name: "IMG_7732.HEIC",
+                path: "C:\\Users\\Maya\\Pictures\\iPhone 2024\\IMG_7732.HEIC",
+                sizeLabel: "2.6 MB",
+                sizeMB: 2.6,
+                cues: [
+                  { text: "Original iPhone .heic", strong: true },
+                  { text: "Has camera date (03 Mar 2024)", strong: true },
+                  { text: "2.6 MB · Full resolution", strong: false }
+                ],
+                svg: svgCafePortrait("heic")
+              },
+              {
+                role: "Smaller copy",
+                name: "IMG_7732_shared.jpg",
+                path: "F:\\Backup\\Downloads\\IMG_7732_shared.jpg",
+                sizeLabel: "1.1 MB",
+                sizeMB: 1.1,
+                cues: [
+                  { text: "Re-saved copy (.jpg)", strong: true },
+                  { text: "Downloads folder", strong: false },
+                  { text: "2.6 MB vs 1.1 MB", strong: false }
+                ],
+                svg: svgCafePortrait("resaved")
+              }
+            ]
+          },
+          {
+            id: "g4",
+            type: "exact",
+            title: "Beach waves clip (video)",
+            matchTag: "Exact copy · Video matched byte-for-byte",
+            whyNote: "Videos are matched byte-for-byte only. Both video files are identical.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                name: "VID_4829.MP4",
+                path: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024\\VID_4829.MP4",
+                sizeLabel: "5.1 MB",
+                sizeMB: 5.1,
+                cues: [
+                  { text: "Named folder (Goa Trip 2024)", strong: true },
+                  { text: "Has camera date (14 Nov 2024)", strong: true },
+                  { text: "Video · 5.1 MB", strong: false }
+                ],
+                svg: svgVideoClip("Exact video · Laptop")
+              },
+              {
+                role: "Exact copy",
+                name: "VID_4829_copy.MP4",
+                path: "F:\\Backup\\Phone Dump\\VID_4829_copy.MP4",
+                sizeLabel: "5.1 MB",
+                sizeMB: 5.1,
+                cues: [
+                  { text: "External drive (F:\\Backup)", strong: true },
+                  { text: "Identical video file", strong: false },
+                  { text: "Video · 5.1 MB", strong: false }
+                ],
+                svg: svgVideoClip("Exact video · F:\\Backup")
+              }
+            ]
+          }
+        ]
+      };
+
+      // ============================================================
+      // Helpers
+      // ============================================================
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function formatSizeMB(mb) {
+        if (mb >= 1000) {
+          return (mb / 1000).toFixed(1) + " GB";
+        }
+        return mb.toFixed(1) + " MB";
+      }
+
+      function getFilteredGroups() {
+        if (state.filter === "all") return state.groups;
+        return state.groups.filter((g) => g.type === state.filter);
+      }
+
+      function computeTotals() {
+        let copies = state.bulkExactApproved ? BASE_BULK_EXACT_COUNT : 0;
+        let mb = state.bulkExactApproved ? BASE_BULK_EXACT_MB : 0;
+        let exactGroups = state.bulkExactApproved ? BASE_BULK_EXACT_COUNT : 0;
+        let exactMB = state.bulkExactApproved ? BASE_BULK_EXACT_MB : 0;
+        let similarGroups = state.bulkSimilarApproved ? BASE_BULK_SIMILAR_COUNT : 0;
+        let similarMB = state.bulkSimilarApproved
+          ? (state.similarKeepPref === "original" ? BASE_BULK_SIMILAR_SMALLER_MB : BASE_BULK_SIMILAR_ORIGINAL_MB)
+          : 0;
+        copies += similarGroups;
+        mb += similarMB;
+        let skippedCount = 0;
+
+        state.groups.forEach((g) => {
+          if (g.skipped) {
+            skippedCount += 1;
+            return;
+          }
+          const qItem = g.items[g.keepIndex === 0 ? 1 : 0];
+          copies += 1;
+          mb += qItem.sizeMB;
+          if (g.type === "exact") {
+            exactGroups += 1;
+            exactMB += qItem.sizeMB;
+          } else {
+            similarGroups += 1;
+            similarMB += qItem.sizeMB;
+          }
+        });
+
+        return {
+          copies,
+          mb,
+          sizeText: formatSizeMB(mb),
+          exactGroups,
+          exactMB,
+          similarGroups,
+          similarMB,
+          skippedCount
+        };
+      }
+
+      function applySimilarPreference(pref) {
+        state.similarKeepPref = pref;
+        state.groups.forEach((g) => {
+          if (g.type === "similar") {
+            g.keepIndex = pref === "original" ? 0 : 1;
+          }
+        });
+        state.quarantineStatus = "plan";
+      }
+
+      // ============================================================
+      // Navigation & Demo State Switcher
+      // ============================================================
+      function goToStep(stepNum) {
+        state.step = stepNum;
+
+        document.querySelectorAll(".screen").forEach((el, idx) => {
+          el.classList.toggle("active", idx + 1 === stepNum);
+        });
+
+        document.querySelectorAll(".step-btn").forEach((btn) => {
+          const n = Number(btn.dataset.step);
+          btn.classList.toggle("active", n === stepNum);
+          btn.classList.toggle("done", n < stepNum);
+        });
+
+        updateStickyBar();
+
+        if (stepNum === 2) {
+          renderScan();
+          if (!state.scan.running && !state.scan.finished && !state.scan.disconnected && !state.scan.paused) {
+            startScanSimulation();
+          }
+        }
+        if (stepNum === 3) {
+          renderReview();
+        }
+        if (stepNum === 4) {
+          renderQuarantine();
+        }
+      }
+
+      function updateStickyBar() {
+        const show = state.step === 3 && state.demoState !== "empty";
+        $("sticky-bar").classList.toggle("visible", show);
+        if (show) {
+          const totals = computeTotals();
+          $("sticky-count").textContent = `${totals.copies} ${totals.copies === 1 ? "copy" : "copies"} approved to quarantine`;
+          $("sticky-space").textContent = `${totals.sizeText} to free · Nothing deleted`;
+          $("go-quarantine-plan-btn").disabled = totals.copies === 0;
+        }
+      }
+
+      function setDemoState(mode) {
+        state.demoState = mode;
+        document.querySelectorAll(".wf-pill").forEach((pill) => {
+          pill.classList.toggle("active", pill.dataset.demo === mode);
+        });
+
+        if (mode === "empty") {
+          state.scan.disconnected = false;
+          goToStep(3);
+          renderReview();
+        } else if (mode === "disconnected") {
+          triggerDriveDisconnected();
+          goToStep(2);
+        } else {
+          // Normal
+          if (state.scan.disconnected) {
+            state.scan.disconnected = false;
+            state.scan.paused = false;
+          }
+          renderScan();
+          renderReview();
+          updateStickyBar();
+        }
+      }
+
+      document.querySelectorAll(".wf-pill").forEach((pill) => {
+        pill.addEventListener("click", () => setDemoState(pill.dataset.demo));
+      });
+
+      document.querySelectorAll(".step-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = Number(btn.dataset.step);
+          goToStep(target);
+        });
+      });
+
+      // ============================================================
+      // Step 1: Pick Folders Interactions
+      // ============================================================
+      function renderFolderPicker() {
+        const isTwo = state.folderMode === 2;
+        $("mode-one").classList.toggle("active", !isTwo);
+        $("mode-one").setAttribute("aria-checked", String(!isTwo));
+        $("mode-two").classList.toggle("active", isTwo);
+        $("mode-two").setAttribute("aria-checked", String(isTwo));
+
+        $("folder-grid").classList.toggle("single", !isTwo);
+        $("folder-2-box").style.display = isTwo ? "flex" : "none";
+
+        const p1 = state.folder1Options[state.folder1Index];
+        const p2 = state.folder2Options[state.folder2Index];
+        $("folder-1-path").textContent = p1;
+        $("folder-2-path").textContent = p2;
+
+        const short1 = p1.split(/[\\/]/).pop() || p1;
+        $("scan-paths-summary").textContent = isTwo ? `${short1} & ${p2}` : p1;
+        const parent1 = p1.replace(/[\\/][^\\/]+$/, "") || p1;
+        $("plan-dest-path").textContent = `Inside ${parent1}`;
+      }
+
+      $("mode-one").addEventListener("click", () => {
+        state.folderMode = 1;
+        renderFolderPicker();
+      });
+
+      $("mode-two").addEventListener("click", () => {
+        state.folderMode = 2;
+        renderFolderPicker();
+      });
+
+      $("change-folder-1").addEventListener("click", () => {
+        state.folder1Index = (state.folder1Index + 1) % state.folder1Options.length;
+        renderFolderPicker();
+      });
+
+      $("change-folder-2").addEventListener("click", () => {
+        state.folder2Index = (state.folder2Index + 1) % state.folder2Options.length;
+        renderFolderPicker();
+      });
+
+      $("start-scan-btn").addEventListener("click", () => {
+        if (state.demoState === "empty") {
+          setDemoState("normal");
+        }
+        resetScanProgress();
+        goToStep(2);
+        startScanSimulation();
+      });
+
+      $("resume-last-scan-btn").addEventListener("click", () => {
+        if (state.demoState !== "normal") {
+          setDemoState("normal");
+        }
+        state.scan.pct = [100, 100, 100, 100];
+        state.scan.stage = 3;
+        state.scan.finished = true;
+        state.scan.running = false;
+        goToStep(3);
+      });
+
+      // ============================================================
+      // Step 2: Scan Progress Simulation & Disconnected Error
+      // ============================================================
+      function resetScanProgress() {
+        stopScanTimer();
+        state.scan.stage = 0;
+        state.scan.pct = [0, 0, 0, 0];
+        state.scan.running = false;
+        state.scan.paused = false;
+        state.scan.disconnected = false;
+        state.scan.finished = false;
+      }
+
+      function stopScanTimer() {
+        if (state.scan.timer) {
+          clearInterval(state.scan.timer);
+          state.scan.timer = null;
+        }
+      }
+
+      function startScanSimulation() {
+        stopScanTimer();
+        if (state.scan.finished) {
+          renderScan();
+          return;
+        }
+        state.scan.running = true;
+        state.scan.paused = false;
+        state.scan.disconnected = false;
+        renderScan();
+
+        state.scan.timer = setInterval(() => {
+          if (state.scan.paused || state.scan.disconnected) return;
+
+          const s = state.scan.stage;
+          state.scan.pct[s] = Math.min(100, state.scan.pct[s] + 18);
+
+          if (state.scan.pct[s] >= 100) {
+            if (s < 3) {
+              state.scan.stage += 1;
+            } else {
+              state.scan.finished = true;
+              state.scan.running = false;
+              stopScanTimer();
+            }
+          }
+          renderScan();
+        }, 260);
+      }
+
+      function triggerDriveDisconnected() {
+        stopScanTimer();
+        state.scan.running = false;
+        state.scan.paused = true;
+        state.scan.disconnected = true;
+        state.scan.finished = false;
+        if (state.scan.pct[0] < 100) {
+          state.scan.pct = [100, 58, 0, 0];
+          state.scan.stage = 1;
+        }
+        renderScan();
+      }
+
+      function renderScan() {
+        const s = state.scan;
+        const labels = [
+          ["Waiting…", "Scanning folders…", "3,600 files found"],
+          ["Waiting…", "Comparing exact copies…", "46 exact copies matched"],
+          ["Waiting…", "Reading photo dates…", "Dates checked"],
+          ["Waiting…", "Spotting smaller & similar copies…", "2 smaller copies found"]
+        ];
+
+        for (let i = 0; i < 4; i++) {
+          const pct = s.pct[i];
+          const row = $(`stage-${i}`);
+          const bar = $(`stage-bar-${i}`);
+          const icon = $(`stage-icon-${i}`);
+          const status = $(`stage-status-${i}`);
+
+          bar.style.width = pct + "%";
+          row.classList.toggle("active", !s.finished && i === s.stage);
+          row.classList.toggle("paused", (s.paused || s.disconnected) && i === s.stage && pct < 100);
+
+          if (pct >= 100) {
+            icon.textContent = "✓";
+            status.textContent = labels[i][2];
+          } else if (i === s.stage && (s.running || s.paused || s.disconnected)) {
+            icon.textContent = s.disconnected ? "!" : (s.paused ? "‖" : "●");
+            status.textContent = s.disconnected
+              ? `Paused at ${pct}% (drive disconnected)`
+              : s.paused
+              ? `Paused at ${pct}%`
+              : `${labels[i][1]} (${pct}%)`;
+          } else {
+            icon.textContent = "○";
+            status.textContent = labels[i][0];
+          }
+        }
+
+        $("drive-error-banner").classList.toggle("visible", s.disconnected);
+        $("toggle-disconnect-btn").textContent = s.disconnected ? "Clear disconnect error" : "Simulate drive disconnect";
+
+        if (s.disconnected) {
+          $("scan-heading").textContent = "Scan paused — waiting for F:\\Backup";
+          $("scan-meta-text").textContent = "Progress saved locally. Nothing has been changed.";
+          $("pause-scan-btn").textContent = "Resume";
+        } else if (s.finished) {
+          $("scan-heading").textContent = "Scan complete — 48 copies ready to review";
+          $("scan-meta-text").textContent = "Read-only scan finished — 0 files modified.";
+          $("pause-scan-btn").textContent = "Scan again";
+        } else if (s.paused) {
+          $("scan-heading").textContent = "Scan paused";
+          $("scan-meta-text").textContent = "Your progress is saved. Resume anytime.";
+          $("pause-scan-btn").textContent = "Resume";
+        } else {
+          $("scan-heading").textContent = "Scanning your folders (read-only)";
+          $("scan-meta-text").textContent = "Read-only scan in progress — 0 files modified.";
+          $("pause-scan-btn").textContent = "Pause";
+        }
+      }
+
+      $("pause-scan-btn").addEventListener("click", () => {
+        if (state.scan.finished) {
+          resetScanProgress();
+          startScanSimulation();
+          return;
+        }
+        if (state.scan.disconnected) {
+          state.scan.disconnected = false;
+          state.demoState = "normal";
+          document.querySelectorAll(".wf-pill").forEach((p) => p.classList.toggle("active", p.dataset.demo === "normal"));
+          startScanSimulation();
+          return;
+        }
+        if (state.scan.paused) {
+          startScanSimulation();
+        } else {
+          state.scan.paused = true;
+          state.scan.running = false;
+          stopScanTimer();
+          renderScan();
+        }
+      });
+
+      $("error-resume-btn").addEventListener("click", () => {
+        state.scan.disconnected = false;
+        state.demoState = "normal";
+        document.querySelectorAll(".wf-pill").forEach((p) => p.classList.toggle("active", p.dataset.demo === "normal"));
+        startScanSimulation();
+      });
+
+      $("toggle-disconnect-btn").addEventListener("click", () => {
+        if (state.scan.disconnected) {
+          setDemoState("normal");
+          startScanSimulation();
+        } else {
+          setDemoState("disconnected");
+        }
+      });
+
+      $("continue-review-btn").addEventListener("click", () => {
+        stopScanTimer();
+        state.scan.pct = [100, 100, 100, 100];
+        state.scan.stage = 3;
+        state.scan.finished = true;
+        state.scan.running = false;
+        state.scan.disconnected = false;
+        goToStep(3);
+      });
+
+      // ============================================================
+      // Step 3: Focus Card Review Interactions
+      // ============================================================
+      function renderReview() {
+        const isEmpty = state.demoState === "empty";
+        $("review-empty-state").classList.toggle("visible", isEmpty);
+        $("review-normal-view").style.display = isEmpty ? "none" : "block";
+        updateStickyBar();
+        if (isEmpty) return;
+
+        // Filter counts
+        const exactCount = state.groups.filter((g) => g.type === "exact").length;
+        const similarCount = state.groups.filter((g) => g.type === "similar").length;
+        $("count-all").textContent = state.groups.length;
+        $("count-exact").textContent = exactCount;
+        $("count-similar").textContent = similarCount;
+
+        document.querySelectorAll(".filter-pill").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.filter === state.filter);
+        });
+
+        // Bulk panel
+        if (state.bulkExactApproved) {
+          $("bulk-exact-text").innerHTML =
+            "<strong>44 other exact copies</strong> are byte-for-byte identical and pre-approved to quarantine (keeping each original).";
+          $("bulk-approve-exact-btn").textContent = "Bulk exact copies approved ✓";
+        } else {
+          $("bulk-exact-text").innerHTML =
+            "<strong>44 other exact copies</strong> are byte-for-byte identical across your folders. Approve them in one click?";
+          $("bulk-approve-exact-btn").textContent = "Approve all 44 exact copies";
+        }
+
+        const keepOrig = state.similarKeepPref === "original";
+        if (state.bulkSimilarApproved) {
+          $("bulk-similar-text").innerHTML = keepOrig
+            ? "<strong>18 other smaller &amp; similar copies</strong> approved — keeping originals, quarantining smaller copies."
+            : "<strong>18 other smaller &amp; similar copies</strong> approved — keeping smaller copies, quarantining originals.";
+        } else {
+          $("bulk-similar-text").innerHTML =
+            "<strong>18 other smaller &amp; similar copies</strong> (like WhatsApp forwards) — pick one to bulk-approve:";
+        }
+
+        const origBtn = $("bulk-keep-originals-btn");
+        const smallBtn = $("bulk-keep-smaller-btn");
+        origBtn.classList.toggle("active", state.bulkSimilarApproved && keepOrig);
+        smallBtn.classList.toggle("active", state.bulkSimilarApproved && !keepOrig);
+        origBtn.textContent =
+          state.bulkSimilarApproved && keepOrig
+            ? "Keeping all originals ✓"
+            : "Keep all originals · Recommended";
+        smallBtn.textContent =
+          state.bulkSimilarApproved && !keepOrig
+            ? "Keeping all smaller / compressed copies ✓"
+            : "Keep all smaller / compressed copies";
+
+        const list = getFilteredGroups();
+        if (state.currentFilteredIndex >= list.length) {
+          state.currentFilteredIndex = 0;
+        }
+        const group = list[state.currentFilteredIndex];
+
+        $("group-counter").textContent = `Group ${state.currentFilteredIndex + 1} of ${list.length}`;
+        $("prev-group-btn").disabled = state.currentFilteredIndex === 0;
+        $("footer-prev-btn").disabled = state.currentFilteredIndex === 0;
+        $("next-group-btn").disabled = state.currentFilteredIndex === list.length - 1;
+        $("footer-next-btn").textContent =
+          state.currentFilteredIndex === list.length - 1 ? "Review quarantine plan →" : "Looks good, next →";
+
+        $("group-title").textContent = group.title;
+        $("group-match-tag").textContent = group.matchTag;
+        $("group-skipped-tag").style.display = group.skipped ? "inline-block" : "none";
+        $("skip-group-btn").textContent = group.skipped ? "Include group again" : "Skip group";
+        $("group-why-note").textContent = group.skipped
+          ? "This group is skipped — both copies will stay untouched in their current folders."
+          : group.whyNote;
+
+        const grid = $("compare-grid");
+        grid.innerHTML = "";
+
+        group.items.forEach((item, idx) => {
+          const isKeep = !group.skipped && idx === group.keepIndex;
+          const isQuarantine = !group.skipped && idx !== group.keepIndex;
+
+          const card = document.createElement("div");
+          card.className = "photo-card " + (group.skipped ? "is-skipped" : isKeep ? "is-keep" : "is-quarantine");
+
+          const badgeClass = group.skipped ? "skipped" : isKeep ? "keep" : "quarantine";
+          const badgeText = group.skipped ? "Kept (skipped)" : isKeep ? "Keep" : "Move to quarantine";
+
+          const cuesHtml = item.cues
+            .map((c) => `<span class="cue-chip ${c.strong ? "strong" : ""}">${c.text}</span>`)
+            .join("");
+
+          const actionHtml = group.skipped
+            ? `<span class="keep-note">Both copies kept untouched</span>`
+            : isKeep
+            ? `<span class="keep-note">✓ Staying in its original folder</span>`
+            : `<span class="keep-note">Will move to _duplicates_review</span>
+               <button type="button" class="btn btn-secondary btn-sm keep-instead-btn" data-group-id="${group.id}" data-item-idx="${idx}">Keep this instead</button>`;
+
+          card.innerHTML = `
+            <div class="card-badge-row">
+              <span class="status-badge ${badgeClass}">${badgeText}</span>
+              <span class="role-label">${item.role}</span>
+            </div>
+            <div class="sketch-frame">
+              ${item.svg}
+              <span class="sketch-size-pill">${item.sizeLabel}</span>
+            </div>
+            <div>
+              <div class="file-title">${item.name}</div>
+              <div class="file-path">${item.path}</div>
+            </div>
+            <div class="cue-list">${cuesHtml}</div>
+            <div class="card-footer-action">${actionHtml}</div>
+          `;
+
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll(".keep-instead-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const g = state.groups.find((x) => x.id === btn.dataset.groupId);
+            if (!g) return;
+            g.keepIndex = Number(btn.dataset.itemIdx);
+            g.skipped = false;
+            state.quarantineStatus = "plan";
+            renderReview();
+          });
+        });
+
+        updateStickyBar();
+      }
+
+      document.querySelectorAll(".filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          state.filter = pill.dataset.filter;
+          state.currentFilteredIndex = 0;
+          renderReview();
+        });
+      });
+
+      function openPrefConfirmModal(pref, source) {
+        state.pendingPrefChoice = pref;
+        state.pendingPrefSource = source;
+        const totalSimilarGroups =
+          BASE_BULK_SIMILAR_COUNT + state.groups.filter((g) => g.type === "similar" && !g.skipped).length;
+        const origTotalMB = (BASE_BULK_SIMILAR_ORIGINAL_MB + 4.2 + 2.6).toFixed(1);
+        const smallTotalMB = (BASE_BULK_SIMILAR_SMALLER_MB + 0.18 + 1.1).toFixed(1);
+
+        if (pref === "original") {
+          $("confirm-modal-title").textContent = `Confirm: Keep all ${totalSimilarGroups} originals?`;
+          $("modal-kept-text").innerHTML =
+            `<strong>${totalSimilarGroups} full-size originals</strong> (${origTotalMB} MB) stay untouched in your folders (camera originals with dates).`;
+          $("modal-quarantined-text").innerHTML =
+            `<strong>${totalSimilarGroups} smaller / compressed copies</strong> (${smallTotalMB} MB, e.g. WhatsApp copies) will be queued for <span class="mono">_duplicates_review</span>.`;
+          $("modal-confirm-btn").textContent = "Confirm: Keep all originals";
+        } else {
+          $("confirm-modal-title").textContent = `Confirm: Keep all ${totalSimilarGroups} smaller / compressed copies?`;
+          $("modal-kept-text").innerHTML =
+            `<strong>${totalSimilarGroups} smaller / compressed copies</strong> (${smallTotalMB} MB) stay in your folders.`;
+          $("modal-quarantined-text").innerHTML =
+            `<strong>${totalSimilarGroups} full-size originals</strong> (${origTotalMB} MB) will be queued for <span class="mono">_duplicates_review</span> to free more space (reversible with Undo).`;
+          $("modal-confirm-btn").textContent = "Confirm: Keep all smaller copies";
+        }
+        $("confirm-modal").classList.add("visible");
+      }
+
+      function closePrefConfirmModal() {
+        state.pendingPrefChoice = null;
+        state.pendingPrefSource = null;
+        $("confirm-modal").classList.remove("visible");
+      }
+
+      $("bulk-approve-exact-btn").addEventListener("click", () => {
+        state.bulkExactApproved = !state.bulkExactApproved;
+        state.quarantineStatus = "plan";
+        renderReview();
+      });
+
+      document.querySelectorAll("[data-similar-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openPrefConfirmModal(btn.dataset.similarAction, "review");
+        });
+      });
+
+      $("modal-cancel-btn").addEventListener("click", closePrefConfirmModal);
+      $("confirm-modal").addEventListener("click", (e) => {
+        if (e.target === $("confirm-modal")) closePrefConfirmModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closePrefConfirmModal();
+      });
+      $("modal-confirm-btn").addEventListener("click", () => {
+        if (!state.pendingPrefChoice) return;
+        state.bulkSimilarApproved = true;
+        applySimilarPreference(state.pendingPrefChoice);
+        const src = state.pendingPrefSource;
+        closePrefConfirmModal();
+        if (src === "quarantine") {
+          renderQuarantine();
+        } else {
+          renderReview();
+        }
+      });
+
+      $("skip-group-btn").addEventListener("click", () => {
+        const list = getFilteredGroups();
+        const group = list[state.currentFilteredIndex];
+        group.skipped = !group.skipped;
+        state.quarantineStatus = "plan";
+        renderReview();
+      });
+
+      function goPrevGroup() {
+        if (state.currentFilteredIndex > 0) {
+          state.currentFilteredIndex -= 1;
+          renderReview();
+        }
+      }
+
+      function goNextGroup(allowProceed) {
+        const list = getFilteredGroups();
+        if (state.currentFilteredIndex < list.length - 1) {
+          state.currentFilteredIndex += 1;
+          renderReview();
+        } else if (allowProceed) {
+          goToStep(4);
+        }
+      }
+
+      $("prev-group-btn").addEventListener("click", goPrevGroup);
+      $("footer-prev-btn").addEventListener("click", goPrevGroup);
+      $("next-group-btn").addEventListener("click", () => goNextGroup(false));
+      $("footer-next-btn").addEventListener("click", () => goNextGroup(true));
+
+      $("go-quarantine-plan-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        goToStep(4);
+      });
+
+      $("empty-pick-again-btn").addEventListener("click", () => {
+        setDemoState("normal");
+        goToStep(1);
+      });
+
+      // ============================================================
+      // Step 4: Quarantine & Undo Interactions
+      // ============================================================
+      function renderQuarantine() {
+        const totals = computeTotals();
+
+        $("quarantine-plan-view").style.display = state.quarantineStatus === "plan" ? "block" : "none";
+        $("quarantine-done-view").style.display = state.quarantineStatus === "done" ? "block" : "none";
+        $("quarantine-undone-view").style.display = state.quarantineStatus === "undone" ? "block" : "none";
+
+        const copyWord = totals.copies === 1 ? "copy" : "copies";
+        $("plan-copies-count").textContent = `${totals.copies} ${copyWord}`;
+        $("plan-space-freed").textContent = totals.sizeText;
+        $("plan-skipped-note").textContent =
+          totals.skippedCount === 0
+            ? "All reviewed groups approved"
+            : `${totals.skippedCount} skipped ${totals.skippedCount === 1 ? "group" : "groups"} left untouched`;
+
+        $("move-to-quarantine-btn").disabled = totals.copies === 0;
+
+        const hasSimilar = totals.similarGroups > 0;
+        $("quarantine-pref-confirm").style.display = hasSimilar ? "block" : "none";
+        const keepOrig = state.similarKeepPref === "original";
+        $("confirm-keep-original").classList.toggle("active", keepOrig);
+        $("confirm-keep-original").setAttribute("aria-checked", String(keepOrig));
+        $("confirm-keep-smaller").classList.toggle("active", !keepOrig);
+        $("confirm-keep-smaller").setAttribute("aria-checked", String(!keepOrig));
+
+        const similarActionText = keepOrig
+          ? `Keep full-size originals · Move ${totals.similarGroups} smaller copies to <span class="mono">_duplicates_review</span>`
+          : `Keep smaller copies · Move ${totals.similarGroups} full-size originals to <span class="mono">_duplicates_review</span>`;
+
+        $("plan-table-body").innerHTML = `
+          <tr>
+            <td><strong>Exact copies</strong> (photos &amp; videos)</td>
+            <td>${totals.exactGroups} groups</td>
+            <td>Keep 1 original · Move ${totals.exactGroups} to <span class="mono">_duplicates_review</span></td>
+            <td>${formatSizeMB(totals.exactMB)}</td>
+          </tr>
+          <tr>
+            <td><strong>Smaller &amp; similar copies</strong> (photos)</td>
+            <td>${totals.similarGroups} groups</td>
+            <td>${similarActionText}</td>
+            <td>${formatSizeMB(totals.similarMB)}</td>
+          </tr>
+          <tr>
+            <td><strong>Skipped groups</strong></td>
+            <td>${totals.skippedCount} groups</td>
+            <td>Kept untouched in original folders</td>
+            <td>0 MB</td>
+          </tr>
+        `;
+
+        $("confirm-message").innerHTML =
+          `Moved ${totals.copies} ${copyWord} to <span class="mono">_duplicates_review</span> (${totals.sizeText} freed). Nothing was deleted — click Undo anytime to put them back.`;
+
+        $("undo-message").innerHTML =
+          `Restored all ${totals.copies} ${copyWord} from <span class="mono">_duplicates_review</span> to their original folders. Nothing was lost.`;
+      }
+
+      $("back-to-review-btn").addEventListener("click", () => goToStep(3));
+
+      $("confirm-keep-original").addEventListener("click", () => {
+        openPrefConfirmModal("original", "quarantine");
+      });
+
+      $("confirm-keep-smaller").addEventListener("click", () => {
+        openPrefConfirmModal("smaller", "quarantine");
+      });
+
+      $("move-to-quarantine-btn").addEventListener("click", () => {
+        state.quarantineStatus = "done";
+        $("quarantine-toast").classList.remove("visible");
+        renderQuarantine();
+      });
+
+      $("open-quarantine-btn").addEventListener("click", () => {
+        const p1 = state.folder1Options[state.folder1Index];
+        const parent1 = p1.replace(/[\\/][^\\/]+$/, "") || p1;
+        const sep = parent1.includes("/") ? "/" : "\\";
+        const toast = $("quarantine-toast");
+        toast.textContent = `Opened ${parent1}${sep}_duplicates_review in your file manager (wireframe preview).`;
+        toast.classList.add("visible");
+      });
+
+      $("undo-move-btn").addEventListener("click", () => {
+        state.quarantineStatus = "undone";
+        renderQuarantine();
+      });
+
+      $("after-undo-review-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        goToStep(3);
+      });
+
+      $("after-undo-plan-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        renderQuarantine();
+      });
+
+      $("start-new-scan-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        resetScanProgress();
+        goToStep(1);
+      });
+
+      // Initialize
+      renderFolderPicker();
+      renderScan();
+      renderReview();
+      renderQuarantine();
+    })();
+  </script>
+</body>
+</html>

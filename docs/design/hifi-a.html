@@ -1,0 +1,2936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>photodedupe — Direction A: Warm Paper &amp; Editorial Archive</title>
+  <style>
+    :root {
+      /* Palette — Warm Paper & Editorial Archive */
+      --bg-page: #FAF8F5;
+      --bg-surface: #FFFFFF;
+      --bg-linen: #F5F1EA;
+      --bg-linen-soft: #FAF7F2;
+      --border-hairline: #E6E0D6;
+      --border-hover: #CFC6B8;
+
+      --text-primary: #1F1D1A;
+      --text-secondary: #6B655D;
+      --text-muted: #8A8379;
+
+      /* Semantic Accents */
+      --keep-text: #1D6A4A;
+      --keep-bg: #EAF5EF;
+      --keep-border: #B8DFC9;
+
+      --quarantine-text: #9A4D1F;
+      --quarantine-bg: #FDF3EA;
+      --quarantine-border: #F2CFAF;
+
+      /* Primary Action — Warm Espresso */
+      --espresso: #2B2622;
+      --espresso-hover: #3E3731;
+      --espresso-active: #1D1A17;
+
+      /* Elevation & Geometry */
+      --shadow-card: 0 2px 10px rgba(31, 29, 26, 0.05);
+      --shadow-shell: 0 6px 28px rgba(31, 29, 26, 0.055);
+      --shadow-modal: 0 18px 48px rgba(31, 29, 26, 0.16);
+      --shadow-sticky: 0 -4px 20px rgba(31, 29, 26, 0.06);
+
+      --radius-shell: 14px;
+      --radius-card: 12px;
+      --radius-photo: 10px;
+      --radius-btn: 8px;
+      --radius-pill: 999px;
+
+      /* Typography */
+      --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle Direction Preview Ribbon */
+    .preview-ribbon {
+      background: var(--bg-linen);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 10px 20px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .preview-ribbon-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .preview-badge {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--espresso);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    .preview-title {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      color: var(--text-primary);
+    }
+
+    .preview-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preview-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .switch-pill {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .switch-pill:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .switch-pill.active {
+      background: var(--espresso);
+      border-color: var(--espresso);
+      color: #FAF8F5;
+      font-weight: 600;
+    }
+
+    /* Main Centered Shell */
+    .app-wrap {
+      max-width: 1060px;
+      margin: 28px auto 112px;
+      padding: 0 20px;
+    }
+
+    .app-shell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-shell);
+      box-shadow: var(--shadow-shell);
+      overflow: hidden;
+    }
+
+    /* Header & 4-Step Guided Stepper */
+    .app-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 18px 32px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--bg-linen);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+    }
+
+    .brand-pill {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--keep-text);
+      background: var(--keep-bg);
+      border: 1px solid var(--keep-border);
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .step-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .step-btn:hover {
+      background: var(--bg-linen-soft);
+      color: var(--text-primary);
+    }
+
+    .step-btn.done {
+      color: var(--keep-text);
+      background: var(--keep-bg);
+      border-color: var(--keep-border);
+    }
+
+    .step-btn.active {
+      background: var(--espresso);
+      color: #FAF8F5;
+      border-color: var(--espresso);
+      font-weight: 600;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-btn.done .step-num {
+      background: var(--keep-text);
+      border-color: var(--keep-text);
+      color: #FFFFFF;
+    }
+
+    .step-sep {
+      color: var(--border-hover);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    /* Screens */
+    .screen {
+      display: none;
+      padding: 36px 40px 44px;
+      background: var(--bg-surface);
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .screen-intro {
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .screen-intro h1 {
+      margin: 0 0 8px;
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 400;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .screen-intro p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14.5px;
+      max-width: 680px;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-linen-soft);
+      border-color: var(--border-hover);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0.5px);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--espresso);
+      color: #FAF8F5;
+      border-color: var(--espresso);
+      box-shadow: 0 2px 6px rgba(43, 38, 34, 0.16);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--espresso-hover);
+      border-color: var(--espresso-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-linen);
+      border-color: #BDB2A2;
+    }
+
+    .btn-keep-soft {
+      background: var(--keep-bg);
+      color: var(--keep-text);
+      border-color: var(--keep-border);
+    }
+
+    .btn-keep-soft:hover:not(:disabled) {
+      background: #DFEFE6;
+      border-color: #9DD1B5;
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 13px;
+    }
+
+    .btn-link {
+      appearance: none;
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--espresso);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--border-hover);
+      cursor: pointer;
+    }
+
+    .btn-link:hover {
+      text-decoration-color: var(--espresso);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--bg-linen);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .disclosure {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* ============================================================ */
+    /* LIGHTWEIGHT STYLED STEPS 1 & 2 (so 4-step stepper works)     */
+    /* ============================================================ */
+    .folder-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .archive-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .archive-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .path-well {
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      padding: 11px 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+
+    .scan-stages {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .scan-stage-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .scan-stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 12px;
+    }
+
+    .scan-stage-name {
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-primary);
+    }
+
+    .stage-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--keep-bg);
+      color: var(--keep-text);
+      border: 1px solid var(--keep-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .scan-track {
+      height: 7px;
+      background: var(--bg-linen);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .scan-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--keep-text);
+      border-radius: var(--radius-pill);
+    }
+
+    /* ============================================================ */
+    /* STEP 3: REVIEW (FOCUS CARD STAGE)                            */
+    /* ============================================================ */
+    .review-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+      background: var(--bg-linen-soft);
+    }
+
+    .filter-pill.active {
+      background: var(--espresso);
+      color: #FAF8F5;
+      border-color: var(--espresso);
+      font-weight: 600;
+    }
+
+    .group-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .group-counter {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 96px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bulk-Approve Panel */
+    .bulk-panel {
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 13.5px;
+    }
+
+    .bulk-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .bulk-row + .bulk-row {
+      padding-top: 14px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .bulk-copy {
+      color: var(--text-secondary);
+      flex: 1 1 320px;
+    }
+
+    .bulk-copy strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .bulk-actions-pair {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pref-btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-hover);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pref-btn:hover {
+      background: var(--bg-linen);
+      border-color: #B8AE9E;
+    }
+
+    .pref-btn.recommended {
+      border-color: var(--keep-border);
+      background: var(--keep-bg);
+      color: var(--keep-text);
+    }
+
+    .pref-btn.recommended:hover {
+      background: #DFEFE6;
+      border-color: #9DD1B5;
+    }
+
+    .pref-btn.active {
+      background: var(--espresso);
+      color: #FAF8F5;
+      border-color: var(--espresso);
+    }
+
+    .pref-btn.active.recommended {
+      background: var(--keep-text);
+      color: #FFFFFF;
+      border-color: var(--keep-text);
+    }
+
+    /* Single Focus Card Stage */
+    .focus-stage {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .focus-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .focus-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .focus-title {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 400;
+      margin: 0;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .match-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-linen-soft);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .skipped-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px dashed var(--border-hover);
+      background: var(--bg-linen);
+      color: var(--text-primary);
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .photo-card {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      background: var(--bg-surface);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .photo-card.is-keep {
+      border: 1.5px solid var(--keep-border);
+      background: #FFFFFF;
+      box-shadow: 0 4px 16px rgba(29, 106, 74, 0.065);
+    }
+
+    .photo-card.is-quarantine {
+      border: 1.5px solid var(--quarantine-border);
+      background: #FFFCFA;
+      box-shadow: 0 2px 10px rgba(154, 77, 31, 0.045);
+    }
+
+    .photo-card.is-skipped {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-linen-soft);
+    }
+
+    .card-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      letter-spacing: 0.01em;
+    }
+
+    .status-badge.keep {
+      background: var(--keep-bg);
+      color: var(--keep-text);
+      border: 1px solid var(--keep-border);
+    }
+
+    .status-badge.quarantine {
+      background: var(--quarantine-bg);
+      color: var(--quarantine-text);
+      border: 1px solid var(--quarantine-border);
+    }
+
+    .status-badge.skipped {
+      background: var(--bg-linen);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .role-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Editorial Photo Frame */
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--bg-linen);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-photo);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-card.is-keep .photo-frame {
+      border-color: rgba(29, 106, 74, 0.22);
+    }
+
+    .photo-card.is-quarantine .photo-frame {
+      border-color: rgba(154, 77, 31, 0.22);
+    }
+
+    .photo-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .photo-quality-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(31, 29, 26, 0.12);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 2px 6px rgba(31, 29, 26, 0.08);
+    }
+
+    .photo-quality-pill.compressed {
+      background: rgba(253, 243, 234, 0.94);
+      border-color: var(--quarantine-border);
+      color: var(--quarantine-text);
+    }
+
+    .photo-size-pill {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(31, 29, 26, 0.78);
+      backdrop-filter: blur(4px);
+      color: #FAF8F5;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .file-title {
+      font-weight: 600;
+      font-size: 14.5px;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+      word-break: break-all;
+    }
+
+    .file-path {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .cue-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cue-chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-pill);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .photo-card.is-keep .cue-chip.strong {
+      background: var(--keep-bg);
+      border-color: var(--keep-border);
+      color: var(--keep-text);
+      font-weight: 600;
+    }
+
+    .photo-card.is-quarantine .cue-chip.strong {
+      background: var(--quarantine-bg);
+      border-color: var(--quarantine-border);
+      color: var(--quarantine-text);
+      font-weight: 600;
+    }
+
+    .photo-card.is-skipped .cue-chip.strong {
+      background: var(--bg-linen);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .card-footer-action {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .keep-note {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--keep-text);
+    }
+
+    .quarantine-note {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--quarantine-text);
+    }
+
+    .skipped-note {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .focus-footer {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .why-note {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 560px;
+    }
+
+    /* Empty State */
+    .empty-card {
+      display: none;
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 56px 28px;
+      text-align: center;
+    }
+
+    .empty-card.visible {
+      display: block;
+    }
+
+    .empty-emblem {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: var(--keep-bg);
+      border: 1px solid var(--keep-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--keep-text);
+      font-size: 26px;
+    }
+
+    .empty-card h2 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 24px;
+      margin: 0 0 8px;
+      color: var(--text-primary);
+    }
+
+    .empty-card p {
+      margin: 0 auto 24px;
+      max-width: 440px;
+      color: var(--text-secondary);
+      font-size: 14.5px;
+    }
+
+    /* Sticky Bottom Bar (Step 3 only) */
+    .sticky-bar {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-sticky);
+      padding: 14px 20px;
+      z-index: 20;
+    }
+
+    .sticky-bar.visible {
+      display: block;
+    }
+
+    .sticky-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .sticky-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+    }
+
+    .sticky-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--keep-text);
+      display: inline-block;
+    }
+
+    .sticky-stat {
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sticky-sub {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================ */
+    /* STEP 4: QUARANTINE & UNDO                                    */
+    /* ============================================================ */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 400;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .stat-value.folder-name {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--quarantine-text);
+      margin-top: 6px;
+    }
+
+    .stat-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    /* Quarantine Smaller & Similar Preference Card */
+    .pref-confirm-box {
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+
+    .pref-confirm-head {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .pref-confirm-sub {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .pref-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .mode-card {
+      text-align: left;
+      appearance: none;
+      font-family: var(--font-sans);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+      transition: all 0.15s ease;
+    }
+
+    .mode-card:hover {
+      border-color: var(--border-hover);
+      background: #FFFFFF;
+    }
+
+    .mode-card.active {
+      border: 1.5px solid var(--keep-text);
+      background: var(--keep-bg);
+      box-shadow: 0 3px 12px rgba(29, 106, 74, 0.08);
+    }
+
+    .mode-card.active.smaller-active {
+      border: 1.5px solid var(--quarantine-text);
+      background: var(--quarantine-bg);
+      box-shadow: 0 3px 12px rgba(154, 77, 31, 0.08);
+    }
+
+    .radio-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-hover);
+      margin-top: 2px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-surface);
+    }
+
+    .mode-card.active .radio-dot {
+      border-color: var(--keep-text);
+    }
+
+    .mode-card.active .radio-dot::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--keep-text);
+    }
+
+    .mode-card.active.smaller-active .radio-dot {
+      border-color: var(--quarantine-text);
+    }
+
+    .mode-card.active.smaller-active .radio-dot::after {
+      background: var(--quarantine-text);
+    }
+
+    .mode-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .mode-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    /* Safety Reassurance Strip */
+    .safety-box {
+      background: var(--keep-bg);
+      border: 1px solid var(--keep-border);
+      border-radius: var(--radius-card);
+      padding: 18px 22px;
+      margin-bottom: 22px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .safety-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--keep-text);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .safety-title {
+      font-weight: 600;
+      color: var(--keep-text);
+      margin-bottom: 3px;
+      font-size: 14.5px;
+    }
+
+    .safety-desc {
+      font-size: 13px;
+      color: #2E5242;
+    }
+
+    /* Plan Table */
+    .plan-table-wrap {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      margin-bottom: 26px;
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+    }
+
+    .plan-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .plan-table th,
+    .plan-table td {
+      text-align: left;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .plan-table th {
+      background: var(--bg-linen-soft);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .plan-table th:last-child,
+    .plan-table td:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .plan-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Post-Move & Undo Confirmation */
+    .confirm-box {
+      background: var(--bg-linen-soft);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 44px 32px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+
+    .confirm-icon {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: var(--keep-bg);
+      border: 1.5px solid var(--keep-border);
+      color: var(--keep-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .confirm-icon.undo {
+      background: var(--quarantine-bg);
+      border-color: var(--quarantine-border);
+      color: var(--quarantine-text);
+    }
+
+    .confirm-box h2 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 25px;
+      margin: 0 0 10px;
+      color: var(--text-primary);
+    }
+
+    .confirm-box p {
+      margin: 0 auto 24px;
+      max-width: 560px;
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .confirm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .toast-note {
+      display: none;
+      margin-top: 20px;
+      padding: 10px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      font-size: 13px;
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-card);
+    }
+
+    .toast-note.visible {
+      display: inline-block;
+    }
+
+    /* ============================================================ */
+    /* DOUBLE-CONFIRMATION MODAL                                    */
+    /* ============================================================ */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 29, 26, 0.44);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 28px 30px;
+      box-shadow: var(--shadow-modal);
+    }
+
+    .modal-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .modal-sub {
+      margin: 0 0 20px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .modal-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .modal-card {
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .modal-card.keep-box {
+      background: var(--keep-bg);
+      border: 1px solid var(--keep-border);
+      color: var(--text-primary);
+    }
+
+    .modal-card.quarantine-box {
+      background: var(--quarantine-bg);
+      border: 1px solid var(--quarantine-border);
+      color: var(--text-primary);
+    }
+
+    .modal-card-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-card.keep-box .modal-card-label {
+      color: var(--keep-text);
+    }
+
+    .modal-card.quarantine-box .modal-card-label {
+      color: var(--quarantine-text);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    @media (max-width: 820px) {
+      .screen {
+        padding: 24px 20px 32px;
+      }
+      .app-header {
+        padding: 16px 20px;
+      }
+      .compare-grid,
+      .summary-grid,
+      .pref-choice-grid,
+      .modal-split,
+      .folder-summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Direction A Preview Switcher Ribbon -->
+  <div class="preview-ribbon" role="region" aria-label="Visual direction preview controls">
+    <div class="preview-ribbon-inner">
+      <div class="preview-id">
+        <span class="preview-badge">Direction A</span>
+        <span class="preview-title">Warm Paper &amp; Editorial Archive</span>
+      </div>
+      <div class="preview-switcher">
+        <span class="preview-label">Jump to screen:</span>
+        <button type="button" class="switch-pill active" data-view="review">Step 3 · Review</button>
+        <button type="button" class="switch-pill" data-view="quarantine-plan">Step 4 · Quarantine plan</button>
+        <button type="button" class="switch-pill" data-view="quarantine-done">Step 4 · Moved &amp; Undo</button>
+        <button type="button" class="switch-pill" data-view="empty">Empty state</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Centered Application Shell -->
+  <div class="app-wrap">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <rect x="2.5" y="5" width="11" height="11" rx="2" fill="#FFFFFF" stroke="#2B2622" stroke-width="1.4"/>
+              <rect x="6.5" y="2.5" width="11" height="11" rx="2" fill="#EAF5EF" stroke="#1D6A4A" stroke-width="1.4"/>
+              <circle cx="10.2" cy="6.2" r="1.3" fill="#9A4D1F"/>
+              <path d="M8.5 11.2 L11.4 8.2 L13.5 10.2 L15 8.8 L16 11.2 Z" fill="#1D6A4A" opacity="0.75"/>
+            </svg>
+          </div>
+          <span class="brand-name">photodedupe</span>
+          <span class="brand-pill">100% offline · Read-only scan</span>
+        </div>
+
+        <nav class="stepper" aria-label="Guided steps">
+          <button type="button" class="step-btn done" data-step="1">
+            <span class="step-num">✓</span> Pick folders
+          </button>
+          <span class="step-sep" aria-hidden="true">→</span>
+          <button type="button" class="step-btn done" data-step="2">
+            <span class="step-num">✓</span> Scan
+          </button>
+          <span class="step-sep" aria-hidden="true">→</span>
+          <button type="button" class="step-btn active" data-step="3">
+            <span class="step-num">3</span> Review
+          </button>
+          <span class="step-sep" aria-hidden="true">→</span>
+          <button type="button" class="step-btn" data-step="4">
+            <span class="step-num">4</span> Quarantine
+          </button>
+        </nav>
+      </header>
+
+      <!-- ========================================================= -->
+      <!-- STEP 1: PICK FOLDERS (Completed Reference Screen)         -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-1" aria-label="Step 1: Pick folders">
+        <div class="screen-intro">
+          <div class="eyebrow">Step 1 of 4 · Completed</div>
+          <h1>Folders selected for this read-only check</h1>
+          <p>Comparing your main family photo folder against your external backup drive. Nothing moves until you approve the plan in Step 4.</p>
+        </div>
+
+        <div class="folder-summary-grid">
+          <div class="archive-card">
+            <div class="archive-label">Folder 1 · Main library</div>
+            <div class="path-well">C:\Users\Maya\Pictures\Goa Trip 2024</div>
+            <div style="font-size: 13px; color: var(--text-secondary);">Includes subfolders · Read-only · <span class="tabular">1,420 items</span></div>
+          </div>
+          <div class="archive-card">
+            <div class="archive-label">Folder 2 · External backup drive</div>
+            <div class="path-well">F:\Backup</div>
+            <div style="font-size: 13px; color: var(--text-secondary);">External USB drive · Read-only · <span class="tabular">2,180 items</span></div>
+          </div>
+        </div>
+
+        <div class="safety-box">
+          <span class="safety-icon" aria-hidden="true">✓</span>
+          <div>
+            <div class="safety-title">Read-only — your photos are never altered during a scan.</div>
+            <div class="safety-desc">Everything runs privately on your computer with zero uploads.</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-secondary" data-jump-step="2">View scan summary</button>
+          <button type="button" class="btn btn-primary" data-jump-step="3">Continue to Review →</button>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>100% offline · Saved locally</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 2: SCAN SUMMARY (Completed Reference Screen)         -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-2" aria-label="Step 2: Scan summary">
+        <div class="screen-intro">
+          <div class="eyebrow">Step 2 of 4 · Completed</div>
+          <h1>Scan complete — 48 copies ready to review</h1>
+          <p>Checked <span class="mono">Goa Trip 2024</span> and <span class="mono">F:\Backup</span> in read-only mode. Zero files were changed.</p>
+        </div>
+
+        <div class="scan-stages">
+          <div class="scan-stage-item">
+            <div class="scan-stage-top">
+              <div class="scan-stage-name"><span class="stage-check">✓</span> 1. Finding photos &amp; videos</div>
+              <div class="tabular" style="font-size:13px; color:var(--text-secondary);">3,600 files checked</div>
+            </div>
+            <div class="scan-track"><div class="scan-fill"></div></div>
+          </div>
+          <div class="scan-stage-item">
+            <div class="scan-stage-top">
+              <div class="scan-stage-name"><span class="stage-check">✓</span> 2. Checking exact copies</div>
+              <div class="tabular" style="font-size:13px; color:var(--text-secondary);">46 exact copies matched</div>
+            </div>
+            <div class="scan-track"><div class="scan-fill"></div></div>
+          </div>
+          <div class="scan-stage-item">
+            <div class="scan-stage-top">
+              <div class="scan-stage-name"><span class="stage-check">✓</span> 3. Reading photo dates</div>
+              <div class="tabular" style="font-size:13px; color:var(--text-secondary);">Camera dates verified</div>
+            </div>
+            <div class="scan-track"><div class="scan-fill"></div></div>
+          </div>
+          <div class="scan-stage-item">
+            <div class="scan-stage-top">
+              <div class="scan-stage-name"><span class="stage-check">✓</span> 4. Spotting smaller &amp; similar copies</div>
+              <div class="tabular" style="font-size:13px; color:var(--text-secondary);">20 smaller copies found</div>
+            </div>
+            <div class="scan-track"><div class="scan-fill"></div></div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <button type="button" class="btn btn-secondary" data-jump-step="1">← Back to folders</button>
+          <button type="button" class="btn btn-primary" data-jump-step="3">Review duplicates →</button>
+        </div>
+
+        <div class="disclosure">
+          <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+          <span>Read-only — 0 files modified</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 3: REVIEW (FOCUS CARD STAGE — DEFAULT ACTIVE)        -->
+      <!-- ========================================================= -->
+      <section class="screen active" id="screen-3" aria-label="Step 3: Review duplicates">
+        <div class="screen-intro">
+          <div class="eyebrow">Step 3 of 4 · Focus Review</div>
+          <h1>Review one group at a time</h1>
+          <p>We suggest the best original to <strong style="color: var(--keep-text);">Keep</strong> and mark the extra copy to <strong style="color: var(--quarantine-text);">Move to quarantine</strong>. Swap or skip any group — nothing moves until Step 4.</p>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-card" id="review-empty-state">
+          <div class="empty-emblem" aria-hidden="true">✓</div>
+          <h2>All clear</h2>
+          <p>No duplicate copies were found in these folders. Your photo archive is tidy, and none of your files were touched.</p>
+          <button type="button" class="btn btn-primary" id="empty-return-btn">Return to sample review</button>
+        </div>
+
+        <!-- Normal Focus Review View -->
+        <div id="review-normal-view">
+          <div class="review-toolbar">
+            <div class="filter-pills" role="tablist" aria-label="Filter duplicate groups">
+              <button type="button" class="filter-pill active" data-filter="all">All (<span class="tabular" id="count-all">4</span>)</button>
+              <button type="button" class="filter-pill" data-filter="exact">Exact copies (<span class="tabular" id="count-exact">2</span>)</button>
+              <button type="button" class="filter-pill" data-filter="similar">Smaller &amp; similar (<span class="tabular" id="count-similar">2</span>)</button>
+            </div>
+
+            <div class="group-nav">
+              <button type="button" class="btn btn-secondary btn-sm" id="prev-group-btn">← Prev</button>
+              <span class="group-counter" id="group-counter">Group 1 of 4</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="next-group-btn">Next →</button>
+            </div>
+          </div>
+
+          <!-- Bulk-Approve Controls (Exact + ONLY TWO Smaller/Similar Buttons) -->
+          <div class="bulk-panel" id="bulk-panel">
+            <div class="bulk-row">
+              <span class="bulk-copy" id="bulk-exact-text">
+                <strong>44 other exact copies</strong> are byte-for-byte identical and pre-approved to quarantine (keeping each original).
+              </span>
+              <button type="button" class="btn btn-keep-soft btn-sm" id="bulk-approve-exact-btn">Bulk exact copies approved ✓</button>
+            </div>
+            <div class="bulk-row">
+              <span class="bulk-copy" id="bulk-similar-text">
+                <strong>18 other smaller &amp; similar copies</strong> (like WhatsApp forwards) — pick one to bulk-approve:
+              </span>
+              <div class="bulk-actions-pair" role="group" aria-label="Bulk approve smaller and similar copies">
+                <button type="button" class="pref-btn recommended" id="bulk-keep-originals-btn" data-similar-action="original">Keep all originals · Recommended</button>
+                <button type="button" class="pref-btn" id="bulk-keep-smaller-btn" data-similar-action="smaller">Keep all smaller / compressed copies</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Single Focus Card Stage -->
+          <div class="focus-stage" id="focus-stage">
+            <div class="focus-header">
+              <div class="focus-title-wrap">
+                <h2 class="focus-title" id="group-title">Goa sunset beach photo</h2>
+                <span class="match-tag" id="group-match-tag">Smaller copy · 4.2 MB vs 180 KB</span>
+                <span class="skipped-tag" id="group-skipped-tag" style="display:none;">Skipped — keeping both copies</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="skip-group-btn">Skip group</button>
+            </div>
+
+            <div class="compare-grid" id="compare-grid">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <div class="focus-footer">
+              <div class="why-note" id="group-why-note">
+                Suggested original: full-size camera photo with original date inside a named folder.
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="footer-prev-btn">← Previous group</button>
+                <button type="button" class="btn btn-primary btn-sm" id="footer-next-btn">Looks good, next →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <span>Tip: Click "Keep this instead" on any copy to swap what stays.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- STEP 4: QUARANTINE & UNDO                                 -->
+      <!-- ========================================================= -->
+      <section class="screen" id="screen-4" aria-label="Step 4: Quarantine and Undo">
+        <!-- Pre-Move Quarantine Plan View -->
+        <div id="quarantine-plan-view">
+          <div class="screen-intro">
+            <div class="eyebrow">Step 4 of 4 · Safe Quarantine</div>
+            <h1>Review your quarantine plan</h1>
+            <p>Approved copies will be moved safely into <span class="mono">_duplicates_review</span>. You can inspect them at your own pace or put everything back in one click.</p>
+          </div>
+
+          <div class="summary-grid">
+            <div class="stat-box">
+              <div class="stat-label">Copies to move</div>
+              <div class="stat-value" id="plan-copies-count">48 copies</div>
+              <div class="stat-sub" id="plan-skipped-note">All reviewed groups approved</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Space to free</div>
+              <div class="stat-value" id="plan-space-freed">1.8 GB</div>
+              <div class="stat-sub">Original copy kept in every group</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Quarantine folder</div>
+              <div class="stat-value folder-name">_duplicates_review</div>
+              <div class="stat-sub" id="plan-dest-path">Inside C:\Users\Maya\Pictures</div>
+            </div>
+          </div>
+
+          <!-- ONLY TWO Choices for Smaller & Similar (clicking either opens Double-Confirmation Modal) -->
+          <div class="pref-confirm-box" id="quarantine-pref-confirm">
+            <div class="pref-confirm-head">Confirm choice for smaller &amp; similar photos before moving</div>
+            <div class="pref-confirm-sub">
+              You have smaller &amp; similar groups in this plan (such as full-size camera photos paired with smaller WhatsApp copies). Confirm which version stays in your folders:
+            </div>
+            <div class="pref-choice-grid" role="radiogroup" aria-label="Confirm keep preference before quarantine">
+              <button type="button" class="mode-card active" id="confirm-keep-original" role="radio" aria-checked="true">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep all originals · Recommended</div>
+                  <div class="mode-desc">Keeps larger original photos with camera dates; moves smaller/compressed copies to quarantine.</div>
+                </div>
+              </button>
+              <button type="button" class="mode-card" id="confirm-keep-smaller" role="radio" aria-checked="false">
+                <span class="radio-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="mode-title">Keep all smaller / compressed copies</div>
+                  <div class="mode-desc">Keeps smaller copies to free maximum space; moves larger originals to quarantine (reversible with Undo).</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="safety-box">
+            <span class="safety-icon" aria-hidden="true">✓</span>
+            <div>
+              <div class="safety-title">Every group keeps at least one copy. Nothing is ever erased.</div>
+              <div class="safety-desc">
+                Files are only moved into <span class="mono">_duplicates_review</span> with their original folder names preserved so Undo can restore every photo to its exact spot.
+              </div>
+            </div>
+          </div>
+
+          <div class="plan-table-wrap">
+            <table class="plan-table" aria-label="Quarantine breakdown">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Groups</th>
+                  <th>Action</th>
+                  <th>Space</th>
+                </tr>
+              </thead>
+              <tbody id="plan-table-body">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <button type="button" class="btn btn-secondary" id="back-to-review-btn">← Back to review</button>
+            <button type="button" class="btn btn-primary" id="move-to-quarantine-btn">Move to quarantine</button>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <span>Reversible anytime · Original folder structure preserved</span>
+          </div>
+        </div>
+
+        <!-- Post-Move Confirmation View -->
+        <div id="quarantine-done-view" style="display:none;">
+          <div class="confirm-box">
+            <div class="confirm-icon" aria-hidden="true">✓</div>
+            <h2>Copies safely moved to quarantine</h2>
+            <p id="confirm-message">
+              Moved 48 copies to <span class="mono">_duplicates_review</span> (1.8 GB freed). Nothing was erased — click Undo anytime to put them back.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="open-quarantine-btn">Open quarantine folder</button>
+              <button type="button" class="btn btn-secondary" id="undo-move-btn">Undo last move</button>
+            </div>
+            <div class="toast-note" id="quarantine-toast"></div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <button type="button" class="btn-link" id="back-to-plan-from-done-btn">View quarantine summary</button>
+          </div>
+        </div>
+
+        <!-- Undo Complete View -->
+        <div id="quarantine-undone-view" style="display:none;">
+          <div class="confirm-box">
+            <div class="confirm-icon undo" aria-hidden="true">↺</div>
+            <h2>Undo complete — everything is back where it started</h2>
+            <p id="undo-message">
+              Restored all 48 copies from <span class="mono">_duplicates_review</span> to their original folders. Nothing was lost.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-primary" id="after-undo-review-btn">Back to review</button>
+              <button type="button" class="btn btn-secondary" id="after-undo-plan-btn">View quarantine plan again</button>
+            </div>
+          </div>
+
+          <div class="disclosure">
+            <span>Near-duplicate matching covers photos; videos are matched byte-for-byte.</span>
+            <span>All folders restored cleanly</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Double-Confirmation Modal (Side-by-Side Keep vs Move to Quarantine) -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-box">
+      <div class="modal-eyebrow">Double-check before approving</div>
+      <h3 id="confirm-modal-title">Confirm before approving smaller &amp; similar copies</h3>
+      <p class="modal-sub">
+        Please double-check what stays in your folders and what moves to <span class="mono">_duplicates_review</span>. Nothing is ever erased and you can Undo anytime.
+      </p>
+      <div class="modal-split">
+        <div class="modal-card keep-box">
+          <div class="modal-card-label">✓ Kept in your folders</div>
+          <div id="modal-kept-text"></div>
+        </div>
+        <div class="modal-card quarantine-box">
+          <div class="modal-card-label">→ Moved to quarantine</div>
+          <div id="modal-quarantined-text"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="modal-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="modal-confirm-btn">Confirm choice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Bottom Bar (Step 3 only) -->
+  <div class="sticky-bar visible" id="sticky-bar" role="region" aria-label="Review summary bar">
+    <div class="sticky-inner">
+      <div class="sticky-summary">
+        <span class="sticky-dot" aria-hidden="true"></span>
+        <span class="sticky-stat" id="sticky-count">48 copies approved to quarantine</span>
+        <span class="sticky-sub" id="sticky-space">1.8 GB to free · Nothing is erased</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="go-quarantine-plan-btn">Review quarantine plan →</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ============================================================
+      // Rich Self-Contained Colour Photo Illustrations (Inline SVG)
+      // ============================================================
+      function svgGoaBeach(variant) {
+        const compressed = variant === "small";
+        const uid = compressed ? "goaSm" : "goaOrig";
+        return `
+          <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${compressed ? 'Compressed smaller Goa beach sunset photo' : 'Crisp original Goa beach sunset photo'}">
+            <defs>
+              <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${compressed ? '#6A7B92' : '#4A648C'}"/>
+                <stop offset="38%" stop-color="${compressed ? '#CE9476' : '#E28C5F'}"/>
+                <stop offset="72%" stop-color="${compressed ? '#E6B78A' : '#F8BE74'}"/>
+                <stop offset="100%" stop-color="${compressed ? '#F0D4A8' : '#FCE19B'}"/>
+              </linearGradient>
+              <linearGradient id="${uid}-sea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${compressed ? '#527482' : '#2C6A7B'}"/>
+                <stop offset="48%" stop-color="${compressed ? '#698A8E' : '#3C848D'}"/>
+                <stop offset="100%" stop-color="${compressed ? '#B99F84' : '#C99C6E'}"/>
+              </linearGradient>
+              <linearGradient id="${uid}-sand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${compressed ? '#C4A587' : '#D5AA7C'}"/>
+                <stop offset="100%" stop-color="${compressed ? '#8F7159' : '#9E734E'}"/>
+              </linearGradient>
+              <radialGradient id="${uid}-sunGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.95"/>
+                <stop offset="45%" stop-color="#FFD07B" stop-opacity="0.65"/>
+                <stop offset="100%" stop-color="#F8A85C" stop-opacity="0"/>
+              </radialGradient>
+              ${compressed ? `
+                <filter id="${uid}-soft" x="-5%" y="-5%" width="110%" height="110%">
+                  <feGaussianBlur stdDeviation="1.65"/>
+                  <feColorMatrix type="saturate" values="0.72"/>
+                </filter>
+                <pattern id="${uid}-blocks" width="16" height="16" patternUnits="userSpaceOnUse">
+                  <rect width="16" height="16" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="0.8"/>
+                </pattern>
+              ` : ''}
+            </defs>
+            <g ${compressed ? `filter="url(#${uid}-soft)"` : ''}>
+              <!-- Warm Golden Sky -->
+              <rect width="400" height="184" fill="url(#${uid}-sky)"/>
+              <!-- Soft Sunset Clouds -->
+              <ellipse cx="105" cy="64" rx="74" ry="15" fill="#FFD9A8" opacity="0.34"/>
+              <ellipse cx="298" cy="52" rx="84" ry="16" fill="#F8BC8C" opacity="0.3"/>
+              <ellipse cx="185" cy="96" rx="58" ry="10" fill="#FFE6BA" opacity="0.32"/>
+
+              <!-- Glowing Sun -->
+              <circle cx="272" cy="142" r="68" fill="url(#${uid}-sunGlow)"/>
+              <circle cx="272" cy="144" r="24" fill="#FFF4CC"/>
+
+              <!-- Distant Headland -->
+              <path d="M0 178 Q58 158 134 176 L134 184 L0 184 Z" fill="#635362" opacity="0.58"/>
+
+              <!-- Arabian Sea -->
+              <rect x="0" y="180" width="400" height="62" fill="url(#${uid}-sea)"/>
+
+              <!-- Shimmering Sun Path on Water -->
+              <g fill="#FFE4A1" opacity="${compressed ? '0.52' : '0.84'}">
+                <rect x="242" y="184" width="60" height="3" rx="1.5"/>
+                <rect x="252" y="191" width="44" height="2.8" rx="1.4"/>
+                <rect x="236" y="198" width="72" height="3" rx="1.5"/>
+                <rect x="248" y="206" width="52" height="2.6" rx="1.3"/>
+                <rect x="260" y="214" width="32" height="2.4" rx="1.2"/>
+                <rect x="244" y="222" width="58" height="2.4" rx="1.2"/>
+              </g>
+
+              <!-- Shoreline & Wet Sand -->
+              <path d="M0 232 Q115 220 230 234 T400 228 L400 300 L0 300 Z" fill="url(#${uid}-sand)"/>
+              <path d="M0 234 Q115 222 230 236 T400 230" fill="none" stroke="#FFF1D6" stroke-width="${compressed ? '2' : '3'}" opacity="0.72"/>
+              <path d="M22 249 Q138 238 256 251 T400 246" fill="none" stroke="#FCE5BF" stroke-width="1.6" opacity="0.45"/>
+
+              <!-- Distant Sailboat -->
+              <path d="M188 178 L195 160 L201 178 Z" fill="#3D313B" opacity="0.72"/>
+              <line x1="184" y1="179" x2="205" y2="179" stroke="#3D313B" stroke-width="2" opacity="0.75"/>
+
+              <!-- Crisp Palm Tree Silhouette -->
+              <path d="M74 300 C82 232 94 176 116 112" fill="none" stroke="#2D2322" stroke-width="11" stroke-linecap="round"/>
+              <path d="M77 298 C85 232 96 176 117 113" fill="none" stroke="#4D372E" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+              <!-- Fronds -->
+              <g fill="none" stroke="#241D1B" stroke-linecap="round">
+                <path d="M116 112 Q74 96 34 114" stroke-width="5"/>
+                <path d="M116 112 Q76 74 44 64" stroke-width="4.5"/>
+                <path d="M116 112 Q112 68 92 42" stroke-width="4"/>
+                <path d="M116 112 Q154 74 192 84" stroke-width="5"/>
+                <path d="M116 112 Q164 102 198 128" stroke-width="4.5"/>
+                <path d="M116 112 Q142 126 164 156" stroke-width="4"/>
+              </g>
+              ${!compressed ? `
+                <!-- Fine palm leaflet highlights visible only in sharp original -->
+                <g stroke="#3A2B26" stroke-width="1.6" stroke-linecap="round" opacity="0.85">
+                  <line x1="56" y1="104" x2="48" y2="119"/>
+                  <line x1="72" y1="101" x2="66" y2="116"/>
+                  <line x1="88" y1="101" x2="84" y2="117"/>
+                  <line x1="142" y1="86" x2="146" y2="102"/>
+                  <line x1="162" y1="82" x2="168" y2="99"/>
+                  <line x1="178" y1="83" x2="186" y2="99"/>
+                  <line x1="158" y1="112" x2="152" y2="128"/>
+                  <line x1="176" y1="119" x2="170" y2="136"/>
+                </g>
+                <!-- Crisp horizon birds -->
+                <path d="M214 88 Q218 84 222 88 Q226 84 230 88" fill="none" stroke="#4D3D43" stroke-width="1.3"/>
+                <path d="M236 78 Q239 75 242 78 Q245 75 248 78" fill="none" stroke="#4D3D43" stroke-width="1.1"/>
+              ` : ''}
+            </g>
+            ${compressed ? `<rect width="400" height="300" fill="url(#${uid}-blocks)"/>` : ''}
+          </svg>
+        `;
+      }
+
+      function svgManaliCabin(uidSuffix) {
+        const uid = "manali" + uidSuffix;
+        return `
+          <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crisp snowy Manali mountain cabin morning photo">
+            <defs>
+              <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6B93B8"/>
+                <stop offset="56%" stop-color="#B9D3E6"/>
+                <stop offset="100%" stop-color="#F2E4D1"/>
+              </linearGradient>
+              <linearGradient id="${uid}-snow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FBFBF9"/>
+                <stop offset="100%" stop-color="#DFE8EE"/>
+              </linearGradient>
+              <linearGradient id="${uid}-mtn1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="36%" stop-color="#DCE7F0"/>
+                <stop offset="100%" stop-color="#768FA5"/>
+              </linearGradient>
+            </defs>
+            <!-- Crisp Morning Sky -->
+            <rect width="400" height="196" fill="url(#${uid}-sky)"/>
+            <circle cx="88" cy="58" r="20" fill="#FFF7DF" opacity="0.92"/>
+
+            <!-- Himalayan Peaks -->
+            <polygon points="-10,206 112,72 228,206" fill="url(#${uid}-mtn1)"/>
+            <polygon points="112,72 152,130 228,206 138,206" fill="#647D94" opacity="0.52"/>
+            <polygon points="148,206 276,56 410,206" fill="url(#${uid}-mtn1)"/>
+            <polygon points="276,56 322,126 410,206 298,206" fill="#5D778E" opacity="0.48"/>
+
+            <!-- Snow Valley Ground -->
+            <path d="M0 194 Q130 182 260 196 T400 190 L400 300 L0 300 Z" fill="url(#${uid}-snow)"/>
+            <path d="M0 242 Q150 224 285 244 T400 238 L400 300 L0 300 Z" fill="#E8F0F4"/>
+
+            <!-- Background Pines -->
+            <g fill="#2B4B3F">
+              <polygon points="36,216 54,158 72,216"/>
+              <polygon points="62,220 82,148 102,220"/>
+              <polygon points="306,218 326,154 346,218"/>
+              <polygon points="338,224 362,144 386,224"/>
+            </g>
+            <!-- Snow Dusting on Pines -->
+            <g fill="#FFFFFF" opacity="0.86">
+              <polygon points="54,158 46,178 62,178"/>
+              <polygon points="82,148 72,171 92,171"/>
+              <polygon points="326,154 317,174 335,174"/>
+              <polygon points="362,144 351,168 373,168"/>
+            </g>
+
+            <!-- Cozy Timber Cabin -->
+            <rect x="234" y="148" width="10" height="24" fill="#6F5647"/>
+            <path d="M239 144 Q246 132 238 120 Q232 110 242 100" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+            <rect x="160" y="182" width="102" height="58" rx="2" fill="#7A5238"/>
+            <!-- Cabin Roof with Fresh Snow -->
+            <polygon points="146,186 211,134 276,186" fill="#473024"/>
+            <path d="M144 186 L211 132 L278 186" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Warm Glowing Windows & Door -->
+            <rect x="174" y="198" width="24" height="22" rx="2" fill="#FBD37D" stroke="#473024" stroke-width="2"/>
+            <line x1="186" y1="198" x2="186" y2="220" stroke="#473024" stroke-width="1.5"/>
+            <line x1="174" y1="209" x2="198" y2="209" stroke="#473024" stroke-width="1.5"/>
+            <rect x="226" y="198" width="22" height="22" rx="2" fill="#FBD37D" stroke="#473024" stroke-width="2"/>
+            <rect x="204" y="204" width="16" height="36" rx="1.5" fill="#4F3424"/>
+            <!-- Warm Snow Light Spill -->
+            <polygon points="174,222 198,222 208,244 162,244" fill="#FBD37D" opacity="0.22"/>
+
+            <!-- Foreground Crisp Pines -->
+            <polygon points="8,284 34,200 60,284" fill="#1F3E34"/>
+            <polygon points="34,200 22,228 46,228" fill="#FAFBF9" opacity="0.9"/>
+            <path d="M174 282 Q208 264 212 240" fill="none" stroke="#C5D4DF" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+          </svg>
+        `;
+      }
+
+      function svgCoffeePortrait(variant) {
+        const resaved = variant === "resaved";
+        const uid = resaved ? "cafeJpg" : "cafeHeic";
+        return `
+          <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${resaved ? 'Re-saved smaller sunlit coffee portrait' : 'Crisp original iPhone sunlit coffee portrait'}">
+            <defs>
+              <linearGradient id="${uid}-wall" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${resaved ? '#E8DFD3' : '#F4E8D6'}"/>
+                <stop offset="100%" stop-color="${resaved ? '#CFC3B4' : '#DECBB2'}"/>
+              </linearGradient>
+              <linearGradient id="${uid}-sunbeam" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FFF7DF" stop-opacity="${resaved ? '0.26' : '0.48'}"/>
+                <stop offset="100%" stop-color="#FFDCA2" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="${uid}-table" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${resaved ? '#9E7E63' : '#A97C56'}"/>
+                <stop offset="100%" stop-color="${resaved ? '#6E5542' : '#734F35'}"/>
+              </linearGradient>
+              ${resaved ? `
+                <filter id="${uid}-soft" x="-5%" y="-5%" width="110%" height="110%">
+                  <feGaussianBlur stdDeviation="1.45"/>
+                  <feColorMatrix type="saturate" values="0.78"/>
+                </filter>
+              ` : ''}
+            </defs>
+            <g ${resaved ? `filter="url(#${uid}-soft)"` : ''}>
+              <!-- Warm Café Wall -->
+              <rect width="400" height="300" fill="url(#${uid}-wall)"/>
+
+              <!-- Sunlit Window Frame -->
+              <rect x="26" y="28" width="122" height="156" rx="4" fill="#FFF9EA" stroke="#8C735B" stroke-width="5"/>
+              <line x1="87" y1="28" x2="87" y2="184" stroke="#8C735B" stroke-width="3.5"/>
+              <line x1="26" y1="106" x2="148" y2="106" stroke="#8C735B" stroke-width="3.5"/>
+              <!-- Warm Morning Sunbeam -->
+              <polygon points="34,36 144,36 336,246 150,246" fill="url(#${uid}-sunbeam)"/>
+
+              <!-- Potted Plant on Sill -->
+              <ellipse cx="64" cy="152" rx="18" ry="11" fill="#3B6E52" transform="rotate(-24 64 152)"/>
+              <ellipse cx="90" cy="148" rx="19" ry="10" fill="#2A5840" transform="rotate(20 90 148)"/>
+              <ellipse cx="77" cy="136" rx="14" ry="12" fill="#4C8263"/>
+              <polygon points="62,162 94,162 88,184 68,184" fill="#B56542"/>
+
+              <!-- Portrait Subject in Cozy Sage Sweater -->
+              <!-- Hair back -->
+              <ellipse cx="256" cy="118" rx="44" ry="50" fill="#3A2922"/>
+              <!-- Shoulders / Sweater -->
+              <path d="M174 252 C180 182 212 164 256 164 C300 164 334 182 342 252 Z" fill="${resaved ? '#6E8577' : '#537A65'}"/>
+              <!-- Collar & Neck -->
+              <rect x="244" y="142" width="24" height="28" rx="8" fill="#D9A079"/>
+              <path d="M234 166 Q256 180 278 166" fill="none" stroke="#3D5E4C" stroke-width="5" stroke-linecap="round"/>
+              <!-- Face -->
+              <ellipse cx="256" cy="114" rx="30" ry="36" fill="#E3AB84"/>
+              <!-- Warm Sunlight Highlight on Cheek -->
+              ${!resaved ? `<ellipse cx="239" cy="118" rx="11" ry="16" fill="#F8D2AE" opacity="0.55"/>` : ''}
+              <!-- Hair sweep -->
+              <path d="M224 108 C228 74 282 72 288 108 C278 90 242 88 224 108 Z" fill="#2E1F19"/>
+              <!-- Calm Eyes & Warm Smile -->
+              <circle cx="245" cy="113" r="2.6" fill="#2B1E18"/>
+              <circle cx="267" cy="113" r="2.6" fill="#2B1E18"/>
+              <path d="M246 128 Q256 136 266 128" fill="none" stroke="#9E5742" stroke-width="2.4" stroke-linecap="round"/>
+
+              <!-- Warm Oak Café Table -->
+              <rect x="0" y="232" width="400" height="68" fill="url(#${uid}-table)"/>
+              <line x1="0" y1="232" x2="400" y2="232" stroke="#C99E76" stroke-width="2"/>
+
+              <!-- Ceramic Latte Cup & Saucer -->
+              <ellipse cx="152" cy="252" rx="32" ry="7" fill="#EAE2D6"/>
+              <path d="M132 214 L172 214 L167 248 Q152 254 137 248 Z" fill="#FAF7F2" stroke="#D5CBBF" stroke-width="1.5"/>
+              <path d="M171 220 C184 220 184 238 169 238" fill="none" stroke="#FAF7F2" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- Gentle Coffee Steam -->
+              <path d="M146 206 Q142 194 148 184" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+              <path d="M158 204 Q163 192 157 180" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+
+              <!-- Small Croissant Plate -->
+              <ellipse cx="222" cy="260" rx="28" ry="6" fill="#F2ECE2"/>
+              <path d="M206 257 Q222 241 238 257 Q222 262 206 257 Z" fill="#C98A4B"/>
+            </g>
+          </svg>
+        `;
+      }
+
+      function svgVideoClip(uidSuffix) {
+        const uid = "vid" + uidSuffix;
+        return `
+          <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Goa beach waves video clip preview">
+            <defs>
+              <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#5B8FB3"/>
+                <stop offset="100%" stop-color="#CBE3EE"/>
+              </linearGradient>
+              <linearGradient id="${uid}-ocean" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1D6A79"/>
+                <stop offset="55%" stop-color="#2F949C"/>
+                <stop offset="100%" stop-color="#76C2BA"/>
+              </linearGradient>
+            </defs>
+            <rect width="400" height="128" fill="url(#${uid}-sky)"/>
+            <rect x="0" y="124" width="400" height="114" fill="url(#${uid}-ocean)"/>
+            <!-- Rolling White Foam Waves -->
+            <path d="M0 176 Q90 162 195 178 T400 172" fill="none" stroke="#E9F7F6" stroke-width="4" opacity="0.85"/>
+            <path d="M0 212 Q110 198 225 214 T400 208" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.9"/>
+            <path d="M0 232 Q125 220 250 235 T400 228 L400 300 L0 300 Z" fill="#D9B78B"/>
+
+            <!-- Frosted Play Button -->
+            <circle cx="200" cy="142" r="32" fill="rgba(31, 29, 26, 0.56)" stroke="#FAF8F5" stroke-width="2"/>
+            <polygon points="191,128 191,156 216,142" fill="#FAF8F5"/>
+
+            <!-- Video Scrubber Bar -->
+            <rect x="24" y="264" width="352" height="6" rx="3" fill="rgba(31, 29, 26, 0.28)"/>
+            <rect x="24" y="264" width="128" height="6" rx="3" fill="#FAF8F5"/>
+            <circle cx="152" cy="267" r="5" fill="#FAF8F5"/>
+          </svg>
+        `;
+      }
+
+      // ============================================================
+      // Application State (Preserves Approved Wireframe A Logic)
+      // ============================================================
+      const BASE_BULK_EXACT_COUNT = 44;
+      const BASE_BULK_EXACT_MB = 1789.8;
+      const BASE_BULK_SIMILAR_COUNT = 18;
+      const BASE_BULK_SIMILAR_SMALLER_MB = 14.5;
+      const BASE_BULK_SIMILAR_ORIGINAL_MB = 76.2;
+
+      const state = {
+        step: 3, // Open directly on Step 3: Focus Card Review
+        isEmptyDemo: false,
+        filter: "all",
+        currentFilteredIndex: 0,
+        bulkExactApproved: true,
+        bulkSimilarApproved: false,
+        similarKeepPref: "original", // 'original' | 'smaller'
+        pendingPrefChoice: null,
+        pendingPrefSource: null, // 'review' | 'quarantine'
+        quarantineStatus: "plan", // 'plan' | 'done' | 'undone'
+        groups: [
+          {
+            id: "g1",
+            type: "similar",
+            title: "Goa sunset beach photo",
+            matchTag: "Smaller copy · 4.2 MB vs 180 KB",
+            whyNote: "Suggested original: full-size camera photo with original date inside a named folder.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                qualityLabel: "Crisp original",
+                isCompressed: false,
+                name: "IMG_4821.JPG",
+                path: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024\\IMG_4821.JPG",
+                sizeLabel: "4.2 MB",
+                sizeMB: 4.2,
+                cues: [
+                  { text: "Has camera date (14 Nov 2024)", strong: true },
+                  { text: "Named folder (Goa Trip 2024)", strong: true },
+                  { text: "4.2 MB · 4032 × 3024", strong: false }
+                ],
+                svg: svgGoaBeach("original")
+              },
+              {
+                role: "Smaller copy",
+                qualityLabel: "Compressed WhatsApp copy",
+                isCompressed: true,
+                name: "IMG-20241115-WA0014.jpg",
+                path: "F:\\Backup\\WhatsApp Images\\IMG-20241115-WA0014.jpg",
+                sizeLabel: "180 KB",
+                sizeMB: 0.18,
+                cues: [
+                  { text: "WhatsApp folder", strong: true },
+                  { text: "4.2 MB vs 180 KB (smaller copy)", strong: false },
+                  { text: "No camera date", strong: false }
+                ],
+                svg: svgGoaBeach("small")
+              }
+            ]
+          },
+          {
+            id: "g2",
+            type: "exact",
+            title: "Manali cabin morning view",
+            matchTag: "Exact copy · Byte-for-byte identical",
+            whyNote: "Both files are 100% identical. Keeping the copy on your laptop and quarantining the duplicate backup.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                qualityLabel: "Exact match · Main computer",
+                isCompressed: false,
+                name: "DSC_1094.JPG",
+                path: "C:\\Users\\Maya\\Pictures\\Manali 2023\\DSC_1094.JPG",
+                sizeLabel: "3.8 MB",
+                sizeMB: 3.8,
+                cues: [
+                  { text: "Named folder (Manali 2023)", strong: true },
+                  { text: "Has camera date (22 Dec 2023)", strong: true },
+                  { text: "Main computer · 3.8 MB", strong: false }
+                ],
+                svg: svgManaliCabin("A")
+              },
+              {
+                role: "Exact copy",
+                qualityLabel: "Exact match · F:\\Backup",
+                isCompressed: false,
+                name: "DSC_1094 (1).JPG",
+                path: "F:\\Backup\\Unsorted\\DSC_1094 (1).JPG",
+                sizeLabel: "3.8 MB",
+                sizeMB: 3.8,
+                cues: [
+                  { text: "External drive (F:\\Backup)", strong: true },
+                  { text: "Unsorted backup folder", strong: false },
+                  { text: "Same size · 3.8 MB", strong: false }
+                ],
+                svg: svgManaliCabin("B")
+              }
+            ]
+          },
+          {
+            id: "g3",
+            type: "similar",
+            title: "Sunday coffee portrait",
+            matchTag: "Smaller copy · iPhone .heic vs re-saved .jpg",
+            whyNote: "Suggested original: original iPhone .heic file keeps full photo detail and camera date.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                qualityLabel: "Original iPhone .heic",
+                isCompressed: false,
+                name: "IMG_7732.HEIC",
+                path: "C:\\Users\\Maya\\Pictures\\iPhone 2024\\IMG_7732.HEIC",
+                sizeLabel: "2.6 MB",
+                sizeMB: 2.6,
+                cues: [
+                  { text: "Original iPhone .heic", strong: true },
+                  { text: "Has camera date (03 Mar 2024)", strong: true },
+                  { text: "2.6 MB · Full resolution", strong: false }
+                ],
+                svg: svgCoffeePortrait("heic")
+              },
+              {
+                role: "Smaller copy",
+                qualityLabel: "Re-saved .jpg copy",
+                isCompressed: true,
+                name: "IMG_7732_shared.jpg",
+                path: "F:\\Backup\\Downloads\\IMG_7732_shared.jpg",
+                sizeLabel: "1.1 MB",
+                sizeMB: 1.1,
+                cues: [
+                  { text: "Re-saved copy (.jpg)", strong: true },
+                  { text: "Downloads folder", strong: false },
+                  { text: "2.6 MB vs 1.1 MB", strong: false }
+                ],
+                svg: svgCoffeePortrait("resaved")
+              }
+            ]
+          },
+          {
+            id: "g4",
+            type: "exact",
+            title: "Beach waves clip (video)",
+            matchTag: "Exact copy · Video matched byte-for-byte",
+            whyNote: "Videos are matched byte-for-byte only. Both video files are identical.",
+            keepIndex: 0,
+            skipped: false,
+            items: [
+              {
+                role: "Original",
+                qualityLabel: "Video · 0:14 · Main computer",
+                isCompressed: false,
+                name: "VID_4829.MP4",
+                path: "C:\\Users\\Maya\\Pictures\\Goa Trip 2024\\VID_4829.MP4",
+                sizeLabel: "5.1 MB",
+                sizeMB: 5.1,
+                cues: [
+                  { text: "Named folder (Goa Trip 2024)", strong: true },
+                  { text: "Has camera date (14 Nov 2024)", strong: true },
+                  { text: "Video · 5.1 MB", strong: false }
+                ],
+                svg: svgVideoClip("A")
+              },
+              {
+                role: "Exact copy",
+                qualityLabel: "Video · 0:14 · F:\\Backup",
+                isCompressed: false,
+                name: "VID_4829_copy.MP4",
+                path: "F:\\Backup\\Phone Dump\\VID_4829_copy.MP4",
+                sizeLabel: "5.1 MB",
+                sizeMB: 5.1,
+                cues: [
+                  { text: "External drive (F:\\Backup)", strong: true },
+                  { text: "Identical video file", strong: false },
+                  { text: "Video · 5.1 MB", strong: false }
+                ],
+                svg: svgVideoClip("B")
+              }
+            ]
+          }
+        ]
+      };
+
+      // ============================================================
+      // Helpers
+      // ============================================================
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function formatSizeMB(mb) {
+        if (mb >= 1000) {
+          return (mb / 1000).toFixed(1) + " GB";
+        }
+        return mb.toFixed(1) + " MB";
+      }
+
+      function getFilteredGroups() {
+        if (state.filter === "all") return state.groups;
+        return state.groups.filter((g) => g.type === state.filter);
+      }
+
+      function computeTotals() {
+        let copies = state.bulkExactApproved ? BASE_BULK_EXACT_COUNT : 0;
+        let mb = state.bulkExactApproved ? BASE_BULK_EXACT_MB : 0;
+        let exactGroups = state.bulkExactApproved ? BASE_BULK_EXACT_COUNT : 0;
+        let exactMB = state.bulkExactApproved ? BASE_BULK_EXACT_MB : 0;
+        let similarGroups = state.bulkSimilarApproved ? BASE_BULK_SIMILAR_COUNT : 0;
+        let similarMB = state.bulkSimilarApproved
+          ? (state.similarKeepPref === "original" ? BASE_BULK_SIMILAR_SMALLER_MB : BASE_BULK_SIMILAR_ORIGINAL_MB)
+          : 0;
+        copies += similarGroups;
+        mb += similarMB;
+        let skippedCount = 0;
+
+        state.groups.forEach((g) => {
+          if (g.skipped) {
+            skippedCount += 1;
+            return;
+          }
+          const qItem = g.items[g.keepIndex === 0 ? 1 : 0];
+          copies += 1;
+          mb += qItem.sizeMB;
+          if (g.type === "exact") {
+            exactGroups += 1;
+            exactMB += qItem.sizeMB;
+          } else {
+            similarGroups += 1;
+            similarMB += qItem.sizeMB;
+          }
+        });
+
+        return {
+          copies,
+          mb,
+          sizeText: formatSizeMB(mb),
+          exactGroups,
+          exactMB,
+          similarGroups,
+          similarMB,
+          skippedCount
+        };
+      }
+
+      function applySimilarPreference(pref) {
+        state.similarKeepPref = pref;
+        state.groups.forEach((g) => {
+          if (g.type === "similar") {
+            g.keepIndex = pref === "original" ? 0 : 1;
+          }
+        });
+        state.quarantineStatus = "plan";
+      }
+
+      // ============================================================
+      // Navigation & Top Switcher Sync
+      // ============================================================
+      function syncPreviewRibbon() {
+        let activeView = "review";
+        if (state.step === 3 && state.isEmptyDemo) {
+          activeView = "empty";
+        } else if (state.step === 4) {
+          activeView = state.quarantineStatus === "done" ? "quarantine-done" : "quarantine-plan";
+        } else if (state.step === 3) {
+          activeView = "review";
+        } else {
+          activeView = "";
+        }
+        document.querySelectorAll(".switch-pill").forEach((pill) => {
+          pill.classList.toggle("active", pill.dataset.view === activeView);
+        });
+      }
+
+      function goToStep(stepNum) {
+        state.step = stepNum;
+        document.querySelectorAll(".screen").forEach((el, idx) => {
+          el.classList.toggle("active", idx + 1 === stepNum);
+        });
+
+        document.querySelectorAll(".step-btn").forEach((btn) => {
+          const n = Number(btn.dataset.step);
+          const isActive = n === stepNum;
+          const isDone = n < stepNum || (n <= 2 && stepNum >= 3);
+          btn.classList.toggle("active", isActive);
+          btn.classList.toggle("done", !isActive && isDone);
+          const numEl = btn.querySelector(".step-num");
+          if (numEl) {
+            numEl.textContent = !isActive && isDone ? "✓" : String(n);
+          }
+        });
+
+        if (stepNum === 3) renderReview();
+        if (stepNum === 4) renderQuarantine();
+        updateStickyBar();
+        syncPreviewRibbon();
+      }
+
+      function updateStickyBar() {
+        const show = state.step === 3 && !state.isEmptyDemo;
+        $("sticky-bar").classList.toggle("visible", show);
+        if (show) {
+          const totals = computeTotals();
+          $("sticky-count").textContent = `${totals.copies} ${totals.copies === 1 ? "copy" : "copies"} approved to quarantine`;
+          $("sticky-space").textContent = `${totals.sizeText} to free · Nothing is erased`;
+          $("go-quarantine-plan-btn").disabled = totals.copies === 0;
+        }
+      }
+
+      document.querySelectorAll(".step-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.isEmptyDemo = false;
+          goToStep(Number(btn.dataset.step));
+        });
+      });
+
+      document.querySelectorAll("[data-jump-step]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.isEmptyDemo = false;
+          goToStep(Number(btn.dataset.jumpStep));
+        });
+      });
+
+      document.querySelectorAll(".switch-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          const view = pill.dataset.view;
+          if (view === "review") {
+            state.isEmptyDemo = false;
+            goToStep(3);
+          } else if (view === "empty") {
+            state.isEmptyDemo = true;
+            goToStep(3);
+          } else if (view === "quarantine-plan") {
+            state.isEmptyDemo = false;
+            state.quarantineStatus = "plan";
+            goToStep(4);
+          } else if (view === "quarantine-done") {
+            state.isEmptyDemo = false;
+            state.quarantineStatus = "done";
+            $("quarantine-toast").classList.remove("visible");
+            goToStep(4);
+          }
+        });
+      });
+
+      // ============================================================
+      // Step 3: Focus Card Review Rendering
+      // ============================================================
+      function renderReview() {
+        const isEmpty = state.isEmptyDemo;
+        $("review-empty-state").classList.toggle("visible", isEmpty);
+        $("review-normal-view").style.display = isEmpty ? "none" : "block";
+        updateStickyBar();
+        if (isEmpty) return;
+
+        const exactCount = state.groups.filter((g) => g.type === "exact").length;
+        const similarCount = state.groups.filter((g) => g.type === "similar").length;
+        $("count-all").textContent = state.groups.length;
+        $("count-exact").textContent = exactCount;
+        $("count-similar").textContent = similarCount;
+
+        document.querySelectorAll(".filter-pill").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.filter === state.filter);
+        });
+
+        // Bulk exact row
+        const exactBtn = $("bulk-approve-exact-btn");
+        if (state.bulkExactApproved) {
+          $("bulk-exact-text").innerHTML =
+            "<strong>44 other exact copies</strong> are byte-for-byte identical and pre-approved to quarantine (keeping each original).";
+          exactBtn.textContent = "Bulk exact copies approved ✓";
+          exactBtn.className = "btn btn-keep-soft btn-sm";
+        } else {
+          $("bulk-exact-text").innerHTML =
+            "<strong>44 other exact copies</strong> are byte-for-byte identical across your folders. Approve them in one click?";
+          exactBtn.textContent = "Approve all 44 exact copies";
+          exactBtn.className = "btn btn-secondary btn-sm";
+        }
+
+        // Bulk smaller & similar row (ONLY TWO buttons)
+        const keepOrig = state.similarKeepPref === "original";
+        if (state.bulkSimilarApproved) {
+          $("bulk-similar-text").innerHTML = keepOrig
+            ? "<strong>18 other smaller &amp; similar copies</strong> approved — keeping originals, quarantining smaller copies."
+            : "<strong>18 other smaller &amp; similar copies</strong> approved — keeping smaller copies, quarantining originals.";
+        } else {
+          $("bulk-similar-text").innerHTML =
+            "<strong>18 other smaller &amp; similar copies</strong> (like WhatsApp forwards) — pick one to bulk-approve:";
+        }
+
+        const origBtn = $("bulk-keep-originals-btn");
+        const smallBtn = $("bulk-keep-smaller-btn");
+        origBtn.classList.toggle("active", state.bulkSimilarApproved && keepOrig);
+        smallBtn.classList.toggle("active", state.bulkSimilarApproved && !keepOrig);
+        origBtn.textContent =
+          state.bulkSimilarApproved && keepOrig
+            ? "Keeping all originals ✓"
+            : "Keep all originals · Recommended";
+        smallBtn.textContent =
+          state.bulkSimilarApproved && !keepOrig
+            ? "Keeping all smaller / compressed copies ✓"
+            : "Keep all smaller / compressed copies";
+
+        const list = getFilteredGroups();
+        if (state.currentFilteredIndex >= list.length) {
+          state.currentFilteredIndex = 0;
+        }
+        const group = list[state.currentFilteredIndex];
+
+        $("group-counter").textContent = `Group ${state.currentFilteredIndex + 1} of ${list.length}`;
+        $("prev-group-btn").disabled = state.currentFilteredIndex === 0;
+        $("footer-prev-btn").disabled = state.currentFilteredIndex === 0;
+        $("next-group-btn").disabled = state.currentFilteredIndex === list.length - 1;
+        $("footer-next-btn").textContent =
+          state.currentFilteredIndex === list.length - 1 ? "Review quarantine plan →" : "Looks good, next →";
+
+        $("group-title").textContent = group.title;
+        $("group-match-tag").textContent = group.matchTag;
+        $("group-skipped-tag").style.display = group.skipped ? "inline-block" : "none";
+        $("skip-group-btn").textContent = group.skipped ? "Include group again" : "Skip group";
+        $("group-why-note").textContent = group.skipped
+          ? "This group is skipped — both copies will stay untouched in their current folders."
+          : group.whyNote;
+
+        const grid = $("compare-grid");
+        grid.innerHTML = "";
+
+        group.items.forEach((item, idx) => {
+          const isKeep = !group.skipped && idx === group.keepIndex;
+          const card = document.createElement("div");
+          card.className = "photo-card " + (group.skipped ? "is-skipped" : isKeep ? "is-keep" : "is-quarantine");
+
+          const badgeClass = group.skipped ? "skipped" : isKeep ? "keep" : "quarantine";
+          const badgeText = group.skipped ? "Kept (skipped)" : isKeep ? "✓ Keep" : "→ Move to quarantine";
+
+          const cuesHtml = item.cues
+            .map((c) => `<span class="cue-chip ${c.strong ? "strong" : ""}">${c.text}</span>`)
+            .join("");
+
+          const actionHtml = group.skipped
+            ? `<span class="skipped-note">Both copies kept untouched</span>`
+            : isKeep
+            ? `<span class="keep-note">✓ Staying in its original folder</span>`
+            : `<span class="quarantine-note">Will move to _duplicates_review</span>
+               <button type="button" class="btn btn-secondary btn-sm keep-instead-btn" data-group-id="${group.id}" data-item-idx="${idx}">Keep this instead</button>`;
+
+          card.innerHTML = `
+            <div class="card-badge-row">
+              <span class="status-badge ${badgeClass}">${badgeText}</span>
+              <span class="role-label">${item.role}</span>
+            </div>
+            <div class="photo-frame">
+              ${item.svg}
+              <span class="photo-quality-pill ${item.isCompressed ? "compressed" : ""}">${item.qualityLabel}</span>
+              <span class="photo-size-pill">${item.sizeLabel}</span>
+            </div>
+            <div>
+              <div class="file-title">${item.name}</div>
+              <div class="file-path">${item.path}</div>
+            </div>
+            <div class="cue-list">${cuesHtml}</div>
+            <div class="card-footer-action">${actionHtml}</div>
+          `;
+
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll(".keep-instead-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const g = state.groups.find((x) => x.id === btn.dataset.groupId);
+            if (!g) return;
+            g.keepIndex = Number(btn.dataset.itemIdx);
+            g.skipped = false;
+            state.quarantineStatus = "plan";
+            renderReview();
+          });
+        });
+
+        updateStickyBar();
+      }
+
+      document.querySelectorAll(".filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          state.filter = pill.dataset.filter;
+          state.currentFilteredIndex = 0;
+          renderReview();
+        });
+      });
+
+      // ============================================================
+      // Double-Confirmation Modal (Both Review & Quarantine)
+      // ============================================================
+      function openPrefConfirmModal(pref, source) {
+        state.pendingPrefChoice = pref;
+        state.pendingPrefSource = source;
+        const totalSimilarGroups =
+          BASE_BULK_SIMILAR_COUNT + state.groups.filter((g) => g.type === "similar" && !g.skipped).length;
+        const origTotalMB = (BASE_BULK_SIMILAR_ORIGINAL_MB + 4.2 + 2.6).toFixed(1);
+        const smallTotalMB = (BASE_BULK_SIMILAR_SMALLER_MB + 0.18 + 1.1).toFixed(1);
+
+        if (pref === "original") {
+          $("confirm-modal-title").textContent = `Confirm: Keep all ${totalSimilarGroups} originals?`;
+          $("modal-kept-text").innerHTML =
+            `<strong>${totalSimilarGroups} full-size originals</strong> (<span class="tabular">${origTotalMB} MB</span>) stay untouched in your folders (camera originals with dates).`;
+          $("modal-quarantined-text").innerHTML =
+            `<strong>${totalSimilarGroups} smaller / compressed copies</strong> (<span class="tabular">${smallTotalMB} MB</span>, e.g. WhatsApp copies) will be queued for <span class="mono">_duplicates_review</span>.`;
+          $("modal-confirm-btn").textContent = "Confirm: Keep all originals";
+        } else {
+          $("confirm-modal-title").textContent = `Confirm: Keep all ${totalSimilarGroups} smaller / compressed copies?`;
+          $("modal-kept-text").innerHTML =
+            `<strong>${totalSimilarGroups} smaller / compressed copies</strong> (<span class="tabular">${smallTotalMB} MB</span>) stay in your folders.`;
+          $("modal-quarantined-text").innerHTML =
+            `<strong>${totalSimilarGroups} full-size originals</strong> (<span class="tabular">${origTotalMB} MB</span>) will be queued for <span class="mono">_duplicates_review</span> to free more space (reversible with Undo).`;
+          $("modal-confirm-btn").textContent = "Confirm: Keep all smaller copies";
+        }
+        $("confirm-modal").classList.add("visible");
+      }
+
+      function closePrefConfirmModal() {
+        state.pendingPrefChoice = null;
+        state.pendingPrefSource = null;
+        $("confirm-modal").classList.remove("visible");
+      }
+
+      $("bulk-approve-exact-btn").addEventListener("click", () => {
+        state.bulkExactApproved = !state.bulkExactApproved;
+        state.quarantineStatus = "plan";
+        renderReview();
+      });
+
+      document.querySelectorAll("[data-similar-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openPrefConfirmModal(btn.dataset.similarAction, "review");
+        });
+      });
+
+      $("modal-cancel-btn").addEventListener("click", closePrefConfirmModal);
+      $("confirm-modal").addEventListener("click", (e) => {
+        if (e.target === $("confirm-modal")) closePrefConfirmModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closePrefConfirmModal();
+      });
+      $("modal-confirm-btn").addEventListener("click", () => {
+        if (!state.pendingPrefChoice) return;
+        state.bulkSimilarApproved = true;
+        applySimilarPreference(state.pendingPrefChoice);
+        const src = state.pendingPrefSource;
+        closePrefConfirmModal();
+        if (src === "quarantine") {
+          renderQuarantine();
+        } else {
+          renderReview();
+        }
+      });
+
+      $("skip-group-btn").addEventListener("click", () => {
+        const list = getFilteredGroups();
+        const group = list[state.currentFilteredIndex];
+        group.skipped = !group.skipped;
+        state.quarantineStatus = "plan";
+        renderReview();
+      });
+
+      function goPrevGroup() {
+        if (state.currentFilteredIndex > 0) {
+          state.currentFilteredIndex -= 1;
+          renderReview();
+        }
+      }
+
+      function goNextGroup(allowProceed) {
+        const list = getFilteredGroups();
+        if (state.currentFilteredIndex < list.length - 1) {
+          state.currentFilteredIndex += 1;
+          renderReview();
+        } else if (allowProceed) {
+          state.quarantineStatus = "plan";
+          goToStep(4);
+        }
+      }
+
+      $("prev-group-btn").addEventListener("click", goPrevGroup);
+      $("footer-prev-btn").addEventListener("click", goPrevGroup);
+      $("next-group-btn").addEventListener("click", () => goNextGroup(false));
+      $("footer-next-btn").addEventListener("click", () => goNextGroup(true));
+
+      $("go-quarantine-plan-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        goToStep(4);
+      });
+
+      $("empty-return-btn").addEventListener("click", () => {
+        state.isEmptyDemo = false;
+        goToStep(3);
+      });
+
+      // ============================================================
+      // Step 4: Quarantine & Undo Rendering
+      // ============================================================
+      function renderQuarantine() {
+        const totals = computeTotals();
+
+        $("quarantine-plan-view").style.display = state.quarantineStatus === "plan" ? "block" : "none";
+        $("quarantine-done-view").style.display = state.quarantineStatus === "done" ? "block" : "none";
+        $("quarantine-undone-view").style.display = state.quarantineStatus === "undone" ? "block" : "none";
+
+        const copyWord = totals.copies === 1 ? "copy" : "copies";
+        $("plan-copies-count").textContent = `${totals.copies} ${copyWord}`;
+        $("plan-space-freed").textContent = totals.sizeText;
+        $("plan-skipped-note").textContent =
+          totals.skippedCount === 0
+            ? "All reviewed groups approved"
+            : `${totals.skippedCount} skipped ${totals.skippedCount === 1 ? "group" : "groups"} left untouched`;
+
+        $("move-to-quarantine-btn").disabled = totals.copies === 0;
+
+        const hasSimilar = totals.similarGroups > 0;
+        $("quarantine-pref-confirm").style.display = hasSimilar ? "block" : "none";
+        const keepOrig = state.similarKeepPref === "original";
+
+        const origCard = $("confirm-keep-original");
+        const smallCard = $("confirm-keep-smaller");
+        origCard.classList.toggle("active", keepOrig);
+        origCard.setAttribute("aria-checked", String(keepOrig));
+        smallCard.classList.toggle("active", !keepOrig);
+        smallCard.classList.toggle("smaller-active", !keepOrig);
+        smallCard.setAttribute("aria-checked", String(!keepOrig));
+
+        const similarActionText = keepOrig
+          ? `Keep full-size originals · Move ${totals.similarGroups} smaller copies to <span class="mono">_duplicates_review</span>`
+          : `Keep smaller copies · Move ${totals.similarGroups} full-size originals to <span class="mono">_duplicates_review</span>`;
+
+        $("plan-table-body").innerHTML = `
+          <tr>
+            <td><strong>Exact copies</strong> (photos &amp; videos)</td>
+            <td class="tabular">${totals.exactGroups} groups</td>
+            <td>Keep 1 original · Move ${totals.exactGroups} to <span class="mono">_duplicates_review</span></td>
+            <td>${formatSizeMB(totals.exactMB)}</td>
+          </tr>
+          <tr>
+            <td><strong>Smaller &amp; similar copies</strong> (photos)</td>
+            <td class="tabular">${totals.similarGroups} groups</td>
+            <td>${similarActionText}</td>
+            <td>${formatSizeMB(totals.similarMB)}</td>
+          </tr>
+          <tr>
+            <td><strong>Skipped groups</strong></td>
+            <td class="tabular">${totals.skippedCount} groups</td>
+            <td>Kept untouched in original folders</td>
+            <td>0.0 MB</td>
+          </tr>
+        `;
+
+        $("confirm-message").innerHTML =
+          `Moved <strong class="tabular">${totals.copies} ${copyWord}</strong> to <span class="mono">_duplicates_review</span> (<span class="tabular">${totals.sizeText}</span> freed). Nothing was erased — click Undo anytime to put them back.`;
+
+        $("undo-message").innerHTML =
+          `Restored all <strong class="tabular">${totals.copies} ${copyWord}</strong> from <span class="mono">_duplicates_review</span> to their original folders. Nothing was lost.`;
+
+        syncPreviewRibbon();
+      }
+
+      $("back-to-review-btn").addEventListener("click", () => goToStep(3));
+
+      $("confirm-keep-original").addEventListener("click", () => {
+        openPrefConfirmModal("original", "quarantine");
+      });
+
+      $("confirm-keep-smaller").addEventListener("click", () => {
+        openPrefConfirmModal("smaller", "quarantine");
+      });
+
+      $("move-to-quarantine-btn").addEventListener("click", () => {
+        state.quarantineStatus = "done";
+        $("quarantine-toast").classList.remove("visible");
+        renderQuarantine();
+      });
+
+      $("open-quarantine-btn").addEventListener("click", () => {
+        const toast = $("quarantine-toast");
+        toast.textContent = "Opened C:\\Users\\Maya\\Pictures\\_duplicates_review in your file manager (interactive preview).";
+        toast.classList.add("visible");
+      });
+
+      $("undo-move-btn").addEventListener("click", () => {
+        state.quarantineStatus = "undone";
+        renderQuarantine();
+      });
+
+      $("back-to-plan-from-done-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        renderQuarantine();
+      });
+
+      $("after-undo-review-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        goToStep(3);
+      });
+
+      $("after-undo-plan-btn").addEventListener("click", () => {
+        state.quarantineStatus = "plan";
+        renderQuarantine();
+      });
+
+      // Initialize on Step 3: Focus Card Review
+      renderReview();
+      renderQuarantine();
+      goToStep(3);
+    })();
+  </script>
+</body>
+</html>
