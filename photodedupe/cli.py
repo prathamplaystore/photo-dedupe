@@ -312,7 +312,8 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 def _not_implemented(args: argparse.Namespace) -> int:
     print(
-        f"'{args._name}' is not implemented yet — only Phase 1 ('scan') is available.",
+        f"'{args._name}' is not implemented yet — Phases 1-6 ('scan', 'hash', "
+        "'metadata', 'phash', 'report') are available.",
         file=sys.stderr,
     )
     return 1

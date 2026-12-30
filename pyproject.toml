@@ -14,7 +14,6 @@ dependencies = [
     "Pillow>=10.0",
     "pillow-heif>=0.15",   # iPhone .heic
     "imagehash>=4.3",
-    "exifread>=3.0",
 ]
 
 [project.optional-dependencies]

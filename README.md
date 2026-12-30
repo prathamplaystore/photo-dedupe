@@ -49,7 +49,7 @@ pip install git+https://github.com/prathamplaystore/photo-dedupe
 photodedupe --help
 ```
 
-This brings Pillow, pillow-heif (iPhone `.heic`), imagehash and exifread with it. For video metadata, install
+This brings Pillow, pillow-heif (iPhone `.heic`), and imagehash with it. For video metadata, install
 [ffmpeg](https://ffmpeg.org/) so `ffprobe` is on your PATH; without it videos are still
 hashed, just without dates and durations.
 
