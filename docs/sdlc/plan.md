@@ -209,11 +209,11 @@ Next stage: /build
 ## One-way doors
 
 1. **SQLite schema v2 + portrait pHash refresh** (`scan_roots`, `app_settings`, `group_decisions` keyed by `group_key`, `quarantine_batches`, `quarantine_moves`, `files.exif_checked`, and clearing old non-EXIF-transposed v1 `files.phash` rows on upgrade so portrait WhatsApp copies match accurately) — existing v1 DBs auto-migrate forward cleanly, but older versions won't read the new tables and v1 DBs will re-run the `phash` step once.
-   `Confirmed: no`
+   `Confirmed: yes`
 2. **Per-drive quarantine folder layout & undo contract** — moving approved extras into `<source_root>/_duplicates_review/<relative_path>` on the same drive they came from, logged immediately to both SQLite (`quarantine_moves`) and `<source_root>/_duplicates_review/applied_log.csv` (no `--quarantine-dir` cross-drive copy option in v1).
-   `Confirmed: no`
+   `Confirmed: yes`
 3. **Unsigned browser-launched desktop bundles** (`photodedupe-macos-arm64.zip` and `photodedupe-windows-x64.zip`) opening the user's default browser + subprocess native folder picker (instead of a `pywebview` native window or paid signed installers in v1).
-   `Confirmed: no`
+   `Confirmed: yes`
 
 ## Pre-mortem
 
