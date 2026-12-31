@@ -6,10 +6,10 @@ Clean up duplicate photos and blurry WhatsApp copies across your folders and ext
 
 ### Download the free desktop app
 
-| Platform | Download |
-|---|---|
-| **Mac** (Apple Silicon) | **[Download for Mac](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-macos-arm64.zip`) |
-| **Windows** (64-bit) | **[Download for Windows](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-windows-x64.zip`) |
+| Platform | Download | Works on |
+|---|---|---|
+| **Mac** (Apple Silicon) | **[Download for Mac](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-macos-arm64.zip`, 37 MB) | Apple Silicon (M1–M4 or newer), macOS 14 Sonoma, 15 Sequoia, 26 Tahoe or newer. Not Intel Macs or macOS 13 and older. |
+| **Windows** (64-bit) | **[Download for Windows](https://github.com/prathamplaystore/photo-dedupe/releases/latest)** (`photodedupe-windows-x64.zip`, 67 MB) | 64-bit Windows 10 or 11. No installer or admin rights needed. |
 
 Unzip the download and open `photodedupe`. It launches locally and opens right in your web browser.
 
