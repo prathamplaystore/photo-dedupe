@@ -2,9 +2,9 @@ Feature: local-web-ui
 Status: Built (Slices 1–5 complete, pushed to origin/t3/photo-dedupe-ux-overview)
 Summary: 100% offline local web UI (Look B), reversible quarantine + undo, MIH WhatsApp matching, Settings drawer, CI & PyInstaller bundle
 Verified: ruff check (pass), ruff format --check (pass), node --check app.js (pass), pytest (89 passed), --smoke-test HEIC+API (pass)
-Commits: 504a712 (slice 1), b1d39d5 (slice 2), 41ecf7c (slice 3), 3481f04 (slice 4), beb1f31 (slice 5)
+Commits: 504a712 (slice 1), b1d39d5 (slice 2), 41ecf7c (slice 3), 3481f04 (slice 4), beb1f31 (slice 5), 6e81e18 (check fixes + demo tweaks), 1483d12 (multi-folder + moving undo + manual keepers), 3805e03 (undo retry guard + v2.0.0 + README/screenshot)
 Not run locally: PyInstaller macOS/Windows frozen archive build (configured in .github/workflows/release.yml for /ship)
-Next stage: /check
+Next stage: /ship
 
 ## What changed
 
