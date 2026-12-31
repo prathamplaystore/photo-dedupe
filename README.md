@@ -1,4 +1,4 @@
-# photodedupe
+# photodedupe (exact and similar - fully offline duplicate finder)
 
 Clean up duplicate photos and blurry WhatsApp copies across your folders and external drives — safely, offline, and without touching a terminal.
 
