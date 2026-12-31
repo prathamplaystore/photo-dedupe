@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import threading
 import time
@@ -316,6 +317,46 @@ def test_runner_corrupt_image_does_not_trigger_disconnected(tmp_path: Path) -> N
     finally:
         conn.close()
     assert groups == 1
+
+
+def test_runner_strips_quotes_rejects_files_and_dedupes_windows_case(tmp_path: Path) -> None:
+    photos = tmp_path / "FamilyPhotos"
+    db_path = tmp_path / "dedupe.sqlite"
+    solo = photos / "solo.jpg"
+    _make_patterned_image(solo, seed=3)
+
+    runner = ScanRunner(db_path)
+    try:
+        # Plain relative non-existent words fail immediately without locking Undo in 'disconnected'.
+        with pytest.raises(ValueError, match="couldn't find a folder"):
+            runner.start([("drive_a", "My Pictures")])
+        assert runner.status()["state"] == "idle"
+
+        # Passing a single file path fails immediately instead of wiping previous review.
+        with pytest.raises(ValueError, match="single file"):
+            runner.start([("drive_a", str(solo))])
+        assert runner.status()["state"] == "idle"
+
+        # Quoted Explorer "Copy as path" + duplicate casing deduplicate to 1 root (0 self-dupes).
+        runner.start(
+            [
+                ("drive_a", f'"{photos}"'),
+                ("drive_b", str(photos).lower() + os.sep),
+            ]
+        )
+        assert runner.wait(timeout=15.0)
+        snap = runner.status()
+        assert snap["state"] == "completed"
+        assert len(snap["drives"]) == 1
+    finally:
+        runner.cancel(wait=True)
+
+    conn = db.open_db(db_path)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM report").fetchone()[0] == 0
+    finally:
+        conn.close()
 
 
 def test_runner_regroup_raises_busy_while_running(

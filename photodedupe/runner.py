@@ -77,20 +77,42 @@ def _fresh_stages() -> list[dict]:
     return [dict(stage) for stage in STAGE_TEMPLATES]
 
 
+def _strip_surrounding_quotes(raw: str) -> str:
+    text = raw.strip()
+    while len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
+        text = text[1:-1].strip()
+    return text
+
+
 def _normalize_drives(drives: Iterable[tuple[str, str] | dict]) -> list[tuple[str, str]]:
     normalized: list[tuple[str, str]] = []
+    seen_canonical: set[str] = set()
     for idx, entry in enumerate(drives):
         if isinstance(entry, dict):
             raw_label = str(entry.get("label") or "").strip()
-            raw_path = str(entry.get("path") or "").strip()
+            raw_path = _strip_surrounding_quotes(str(entry.get("path") or ""))
         else:
-            raw_label, raw_path = entry
+            raw_label, raw_path_val = entry
             raw_label = str(raw_label or "").strip()
-            raw_path = str(raw_path or "").strip()
+            raw_path = _strip_surrounding_quotes(str(raw_path_val or ""))
         if not raw_path:
             raise ValueError("Each photo folder must have a non-empty path.")
-        label = raw_label or f"drive_{chr(ord('a') + idx)}"
-        normalized.append((label, os.path.abspath(raw_path)))
+        if not os.path.isabs(raw_path) and not os.path.exists(raw_path):
+            raise ValueError(
+                f"We couldn't find a folder named {raw_path!r}. "
+                "Click Choose folder… or paste the full folder path."
+            )
+        abs_path = os.path.abspath(raw_path)
+        if os.path.isfile(abs_path):
+            raise ValueError(
+                f"{abs_path} is a single file — choose the folder containing your photos instead."
+            )
+        canonical = os.path.normcase(os.path.realpath(abs_path))
+        if canonical in seen_canonical:
+            continue
+        seen_canonical.add(canonical)
+        label = raw_label or f"drive_{chr(ord('a') + len(normalized))}"
+        normalized.append((label, abs_path))
     if not normalized:
         raise ValueError("Select at least one photo folder to scan.")
     return normalized
@@ -106,6 +128,7 @@ class ScanRunner:
         self.cancel_event = threading.Event()
 
         self._state_lock = threading.Lock()
+        self._start_lock = threading.Lock()
         self._state: str = "idle"
         self._drives: list[dict[str, str]] = []
         self._stages: list[dict] = _fresh_stages()
@@ -179,48 +202,49 @@ class ScanRunner:
         """
         drive_tuples = _normalize_drives(drives)
 
-        # If a previous scan is paused/disconnected, cancel it cleanly first.
-        with self._state_lock:
-            if self._state == "running":
-                raise BusyError("A scan is already running.")
-            old_thread = self._thread if self._thread and self._thread.is_alive() else None
+        with self._start_lock:
+            # If a previous scan is paused/disconnected, cancel it cleanly first.
+            with self._state_lock:
+                if self._state == "running":
+                    raise BusyError("A scan is already running.")
+                old_thread = self._thread if self._thread and self._thread.is_alive() else None
 
-        if old_thread is not None:
-            self.cancel(wait=True, timeout=5.0)
+            if old_thread is not None:
+                self.cancel(wait=True, timeout=5.0)
 
-        drive_dicts = [{"label": label, "path": path} for label, path in drive_tuples]
-        missing = self._find_missing_drive(drive_tuples)
-        if missing is not None:
-            self.pause_event.set()
+            drive_dicts = [{"label": label, "path": path} for label, path in drive_tuples]
+            missing = self._find_missing_drive(drive_tuples)
+            if missing is not None:
+                self.pause_event.set()
+                self.cancel_event.clear()
+                with self._state_lock:
+                    self._drives = drive_dicts
+                    self._stages = _fresh_stages()
+                    self._state = "disconnected"
+                    self._disconnected_path = missing
+                    self._error = disconnected_message(missing)
+                    self._thread = None
+                return self.status()
+
+            self.pause_event.clear()
             self.cancel_event.clear()
             with self._state_lock:
                 self._drives = drive_dicts
                 self._stages = _fresh_stages()
-                self._state = "disconnected"
-                self._disconnected_path = missing
-                self._error = disconnected_message(missing)
-                self._thread = None
+                self._state = "running"
+                self._error = None
+                self._disconnected_path = None
+                self._disconnect_in_stage = False
+                thread = threading.Thread(
+                    target=self._run_worker,
+                    args=(drive_tuples,),
+                    name="photodedupe-scan",
+                    daemon=True,
+                )
+                self._thread = thread
+                thread.start()
+
             return self.status()
-
-        self.pause_event.clear()
-        self.cancel_event.clear()
-        with self._state_lock:
-            self._drives = drive_dicts
-            self._stages = _fresh_stages()
-            self._state = "running"
-            self._error = None
-            self._disconnected_path = None
-            self._disconnect_in_stage = False
-            thread = threading.Thread(
-                target=self._run_worker,
-                args=(drive_tuples,),
-                name="photodedupe-scan",
-                daemon=True,
-            )
-            self._thread = thread
-            thread.start()
-
-        return self.status()
 
     def pause(self) -> dict:
         """Pause an active scan cleanly between chunks."""
@@ -353,7 +377,18 @@ class ScanRunner:
             total = info.get("total")
             detail = ""
             if phase == "scan":
-                detail = f"{done:,} files found"
+                dirs_scanned = info.get("dirs_scanned") or 0
+                current_dir = str(info.get("current_dir") or "").strip()
+                folder_name = os.path.basename(current_dir.rstrip("\\/")) or current_dir
+                if len(folder_name) > 28:
+                    folder_name = folder_name[:25] + "…"
+                if dirs_scanned > 0 and folder_name:
+                    detail = (
+                        f"{done:,} files found · {dirs_scanned:,} "
+                        f"{'folder' if dirs_scanned == 1 else 'folders'} · Checking {folder_name}"
+                    )
+                else:
+                    detail = f"{done:,} files found"
             elif phase == "quick-hash":
                 detail = "Quick check"
             elif phase == "full-hash":

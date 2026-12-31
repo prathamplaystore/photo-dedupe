@@ -395,19 +395,32 @@ def cmd_apply(args: argparse.Namespace) -> int:
         if args.undo is not None:
             target_batch = None if args.undo == -1 else args.undo
             try:
-                res = quarantine.undo_batch(conn, batch_id=target_batch)
+                res = quarantine.undo_batch(conn, batch_id=target_batch, dry_run=args.dry_run)
             except ValueError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return 1
             if res["batch_id"] is None:
                 print("\nNo quarantine batches to undo.")
                 return 0
+            if res.get("drive_disconnected"):
+                print(f"error: {res['error']}", file=sys.stderr)
+                return 1
+            if args.dry_run:
+                print(f"\nUndo dry run complete for batch #{res['batch_id']}. Log: {log_path}")
+                print(f"  would restore: {res['would_restore']} file(s)")
+                if res["conflicts"]:
+                    print(f"  conflicts:     {res['conflicts']} (would be skipped safely)")
+                if res["missing"]:
+                    print(f"  missing:       {res['missing']} (no longer in quarantine)")
+                for d in res["details"]:
+                    if d["status"] == "would_restore":
+                        print(f"  [would restore] {d['dest_path']} -> {d['source_path']}")
+                print("\nDry run -- no files were moved.")
+                return 0
             print(f"\nUndo complete for batch #{res['batch_id']}. Log: {log_path}")
             print(f"  restored:  {res['restored']}")
             if res["conflicts"]:
-                print(
-                    f"  conflicts: {res['conflicts']} (original path occupied — kept safe in quarantine)"
-                )
+                print(f"  conflicts: {res['conflicts']} (kept safe in quarantine)")
             if res["missing"]:
                 print(f"  missing:   {res['missing']} (no longer in quarantine)")
             if res["errors"]:
@@ -496,10 +509,10 @@ def cmd_ui(args: argparse.Namespace) -> int:
         port=args.port,
         open_browser=not args.no_browser,
     )
-    print(f"Photo Dedupe UI running at: {handle.url}")
-    print(f"Database: {args.db}")
-    print(f"Log: {log_path}")
-    print("Press Ctrl+C to stop.")
+    print(f"Photo Dedupe UI running at: {handle.url}", flush=True)
+    print(f"Database: {args.db}", flush=True)
+    print(f"Log: {log_path}", flush=True)
+    print("Press Ctrl+C to stop.", flush=True)
     try:
         handle.serve_forever()
     except KeyboardInterrupt:
@@ -510,6 +523,13 @@ def cmd_ui(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Avoid UnicodeEncodeError when stdout/stderr is redirected to a non-UTF-8 pipe on Windows.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except Exception:
+                pass
     parser = build_parser()
     args = parser.parse_args(argv)
     return args.func(args)

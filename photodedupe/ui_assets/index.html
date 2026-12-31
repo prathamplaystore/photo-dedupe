@@ -50,6 +50,17 @@
 
       <div class="global-banner hidden" id="global-banner" role="status"></div>
 
+      <div class="last-batch-card hidden" id="last-batch-banner" role="region" aria-label="Last quarantine batch" style="margin: 16px 24px 0;">
+        <div>
+          <div class="last-batch-title" id="last-batch-title">Previous quarantine batch available to undo</div>
+          <div class="muted-sub" id="last-batch-sub"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="banner-open-quarantine-btn">Open quarantine folder</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="banner-undo-move-btn">Undo last move</button>
+        </div>
+      </div>
+
       <!-- STEP 1: PICK FOLDERS -->
       <section class="screen active" id="screen-1" aria-label="Step 1: Pick folders">
         <div class="screen-intro">
@@ -60,8 +71,39 @@
         <div class="folder-grid" id="folder-list"></div>
 
         <div class="add-folder-row">
-          <button type="button" class="btn btn-secondary btn-sm" id="add-folder-btn">+ Add another folder or drive</button>
-          <span class="muted-sub">Compare 1, 2, 3, or more locations in one scan.</span>
+          <div class="add-folder-left">
+            <button type="button" class="btn btn-secondary btn-sm" id="add-folder-btn">+ Add another folder or drive</button>
+            <span class="muted-sub">Compare 1, 2, 3, or more locations in one scan.</span>
+          </div>
+          <button type="button" class="btn-link phone-help-trigger" id="open-phone-help-btn">
+            <span class="mini-info-icon" aria-hidden="true">i</span>
+            Scanning an Android phone or iPhone?
+          </button>
+        </div>
+
+        <div class="phone-banner hidden" id="phone-detected-banner" role="region" aria-label="Phone detected over USB">
+          <span class="phone-info-icon" aria-hidden="true">i</span>
+          <div class="phone-banner-body">
+            <div class="phone-banner-title" id="phone-detected-title">Phone detected over USB</div>
+            <div class="phone-banner-text">
+              Windows and Mac don't give plugged-in phones a normal drive letter, so they won't appear in "Choose folder…".
+            </div>
+            <div class="phone-banner-actions">
+              <button type="button" class="btn btn-soft-primary btn-sm" id="phone-detected-help-btn">How to scan your phone →</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="phone-detected-dismiss-btn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone-error-banner hidden" id="phone-path-warning" role="alert">
+          <div class="phone-error-top">
+            <span class="phone-info-icon phone-info-icon-sm" aria-hidden="true">!</span>
+            <span id="phone-path-warning-title">This looks like a Windows Phone Link (CrossDevice) folder</span>
+          </div>
+          <p id="phone-path-warning-text">
+            Phone Link folders are wireless shortcuts, not real local storage — scans here usually find 0 files. Copy photos over USB or mount the phone as a drive letter instead.
+          </p>
+          <button type="button" class="btn btn-soft-primary btn-sm" id="phone-warning-help-btn">See Android &amp; iPhone steps →</button>
         </div>
 
         <div class="inline-error hidden" id="step1-error" role="alert"></div>
@@ -101,7 +143,10 @@
               <div class="alert-title">Scan paused safely</div>
               <div class="alert-body" id="drive-error-text"></div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="error-resume-btn">Resume scan</button>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="error-cancel-btn">Cancel &amp; pick folders</button>
+              <button type="button" class="btn btn-primary btn-sm" id="error-resume-btn">Resume scan</button>
+            </div>
           </div>
         </div>
 
@@ -139,6 +184,7 @@
         <div class="scan-controls">
           <div class="muted-sub" id="scan-meta-text">Read-only scan — 0 files changed.</div>
           <div class="btn-row">
+            <button type="button" class="btn btn-secondary" id="cancel-scan-btn" disabled>Cancel scan</button>
             <button type="button" class="btn btn-secondary" id="pause-resume-btn">Pause</button>
             <button type="button" class="btn btn-primary" id="continue-review-btn" disabled>Continue to Review →</button>
           </div>
@@ -159,9 +205,12 @@
 
         <div class="empty-card hidden" id="review-empty-state">
           <div class="empty-icon" aria-hidden="true">✓</div>
-          <h2>All clear</h2>
-          <p>No duplicates found in these folders. Your photos were never changed.</p>
-          <button type="button" class="btn btn-primary" id="empty-pick-again-btn">Pick different folders</button>
+          <h2 id="review-empty-heading">All clear</h2>
+          <p id="review-empty-text">No duplicates found in these folders. Your photos were never changed.</p>
+          <div class="confirm-actions">
+            <button type="button" class="btn btn-primary" id="empty-pick-again-btn">Pick different folders</button>
+            <button type="button" class="btn btn-soft-primary hidden" id="empty-phone-help-btn">How to scan a phone →</button>
+          </div>
         </div>
 
         <div id="review-main-view">
@@ -230,17 +279,6 @@
 
       <!-- STEP 4: FINALIZE (QUARANTINE & UNDO) -->
       <section class="screen" id="screen-4" aria-label="Step 4: Finalize">
-        <div class="last-batch-card hidden" id="last-batch-banner" role="region" aria-label="Last quarantine batch">
-          <div>
-            <div class="last-batch-title" id="last-batch-title">Previous quarantine batch available to undo</div>
-            <div class="muted-sub" id="last-batch-sub"></div>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-secondary btn-sm" id="banner-open-quarantine-btn">Open quarantine folder</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="banner-undo-move-btn">Undo last move</button>
-          </div>
-        </div>
-
         <div id="quarantine-plan-view">
           <div class="screen-intro">
             <h1>Finalize your quarantine plan</h1>
@@ -254,7 +292,7 @@
               <div class="stat-sub" id="plan-skipped-note">0 groups skipped</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Space to free</div>
+              <div class="stat-label">Size to move</div>
               <div class="stat-value" id="plan-space-freed">0 B</div>
               <div class="stat-sub">Original kept in every group</div>
             </div>
@@ -316,7 +354,7 @@
         <div id="quarantine-undone-view" class="hidden">
           <div class="confirm-box">
             <div class="confirm-icon" aria-hidden="true">↺</div>
-            <h2>Undo complete — your files are back</h2>
+            <h2 id="undo-heading">Undo complete — your files are back</h2>
             <p id="undo-message"></p>
             <div class="confirm-actions">
               <button type="button" class="btn btn-primary" id="after-undo-review-btn">Back to review</button>
@@ -360,6 +398,87 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="modal-cancel-btn">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="modal-confirm-btn">Confirm choice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone Setup Help Modal (Android & iPhone) -->
+  <div class="modal-backdrop hidden" id="phone-help-modal" role="dialog" aria-modal="true" aria-labelledby="phone-help-title">
+    <div class="drawer-box phone-modal-box">
+      <div class="drawer-head">
+        <div>
+          <h3 id="phone-help-title">How to scan photos from a phone</h3>
+          <p class="drawer-sub">Why phones don't show up directly, and the safest ways to scan them.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-phone-help-btn" aria-label="Close phone guide">Close</button>
+      </div>
+
+      <div class="drawer-body phone-modal-body">
+        <div class="phone-why-box">
+          <strong>Why phones won't scan directly:</strong> When you plug a phone into a computer, Windows and Mac treat it as a media device (MTP/PTP) with no real drive letter like <span class="mono">E:\</span>. Because there is no normal folder path, <span class="mono">photodedupe</span> can't safely read files at full speed or move duplicates to an undoable review folder.
+        </div>
+
+        <div class="phone-tabs" role="tablist" aria-label="Phone type">
+          <button type="button" class="phone-tab active" id="phone-tab-android" role="tab" aria-selected="true" data-phone-tab="android">Android</button>
+          <button type="button" class="phone-tab" id="phone-tab-iphone" role="tab" aria-selected="false" data-phone-tab="iphone">iPhone</button>
+        </div>
+
+        <div class="phone-panel" id="phone-panel-android" role="tabpanel" aria-labelledby="phone-tab-android">
+          <div class="phone-opt-card recommended">
+            <div class="phone-opt-head">
+              <span class="phone-opt-title">Option 1: Copy to your PC or external drive</span>
+              <span class="phone-pill">Safest &amp; fastest</span>
+            </div>
+            <ol class="phone-steps">
+              <li>Plug in via USB and choose <strong>Transferring files</strong> on your phone. Keep <strong>Convert images and videos OFF</strong> so originals stay exact.</li>
+              <li>Open <strong>This PC → your phone → Internal storage</strong> (or Android File Transfer on Mac) and copy <span class="mono">DCIM</span>, <span class="mono">Pictures</span>, or WhatsApp folders to your PC or an external drive.</li>
+              <li>Pick that copied folder in <strong>Step 1</strong>.</li>
+            </ol>
+          </div>
+
+          <div class="phone-opt-card">
+            <div class="phone-opt-head">
+              <span class="phone-opt-title">Option 2: Scan directly without copying (Windows)</span>
+              <span class="phone-pill phone-pill-blue">Low PC space</span>
+            </div>
+            <ol class="phone-steps">
+              <li>Enable <strong>USB debugging</strong> on your phone (Settings → About phone → tap Build number 7 times → Developer options) and tap <strong>Allow</strong> when plugged in.</li>
+              <li>Install free open-source <strong>Dokan</strong> + <strong>AndroidDrive</strong> — your phone mounts as a real drive letter (e.g. <span class="mono">E:\</span>).</li>
+              <li>Pick specific photo folders (<span class="mono">E:\DCIM</span>, <span class="mono">E:\Pictures</span>) instead of root <span class="mono">E:\</span>, and set <strong>Settings → Drive speed → Gentle for USB (4)</strong>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="phone-panel hidden" id="phone-panel-iphone" role="tabpanel" aria-labelledby="phone-tab-iphone">
+          <div class="phone-opt-card recommended">
+            <div class="phone-opt-head">
+              <span class="phone-opt-title">On Windows (USB copy)</span>
+              <span class="phone-pill">Keeps .heic originals</span>
+            </div>
+            <ol class="phone-steps">
+              <li>On your iPhone, set <strong>Settings → Photos → Transfer to Mac or PC → Keep Originals</strong> so <span class="mono">.heic</span> photos aren't re-encoded.</li>
+              <li>Plug in via USB, unlock, tap <strong>Trust This Computer</strong>, and copy <span class="mono">This PC → Apple iPhone → Internal Storage → DCIM</span> to a folder on your PC or external drive.</li>
+              <li>Pick that folder in <strong>Step 1</strong> (<span class="mono">photodedupe</span> reads <span class="mono">.heic</span> natively).</li>
+            </ol>
+          </div>
+
+          <div class="phone-opt-card">
+            <div class="phone-opt-head">
+              <span class="phone-opt-title">On Mac (Image Capture or Apple Photos)</span>
+              <span class="phone-pill phone-pill-blue">Built-in Mac apps</span>
+            </div>
+            <ol class="phone-steps">
+              <li>Plug in your iPhone and open built-in <strong>Image Capture</strong> (or in <strong>Apple Photos</strong> use <strong>File → Export → Export Unmodified Original</strong>).</li>
+              <li>Save into a folder on your Mac or an external drive.</li>
+              <li>Pick that folder in <strong>Step 1</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-foot">
+        <span class="muted-sub">Nothing on your phone is ever deleted automatically.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="got-it-phone-help-btn">Got it</button>
       </div>
     </div>
   </div>

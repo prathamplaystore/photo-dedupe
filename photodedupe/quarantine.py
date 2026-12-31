@@ -461,6 +461,29 @@ def _extract_group_from_report_row(
     }
 
 
+def _active_quarantined_sources(conn: sqlite3.Connection) -> set[str]:
+    """Normalized source paths currently sitting in an un-undone quarantine batch."""
+    rows = conn.execute(
+        "SELECT m.source_path "
+        "FROM quarantine_moves m "
+        "INNER JOIN quarantine_batches b ON b.batch_id = m.batch_id "
+        "WHERE b.undone_at IS NULL AND m.status IN ('moved', 'moving')"
+    ).fetchall()
+    return {os.path.normcase(os.path.abspath(r["source_path"])) for r in rows if r["source_path"]}
+
+
+def _source_root_from_quarantine_dest(dest_path: str) -> str | None:
+    """Return the source root folder above ``_duplicates_review`` for *dest_path*."""
+    abs_dest = os.path.abspath(dest_path)
+    parts = Path(abs_dest).parts
+    for idx in range(len(parts) - 1, -1, -1):
+        if parts[idx] == QUARANTINE_DIR_NAME:
+            if idx == 0:
+                return None
+            return str(Path(*parts[:idx]))
+    return None
+
+
 def plan_quarantine(
     conn: sqlite3.Connection,
     *,
@@ -484,12 +507,20 @@ def plan_quarantine(
 
     raw_groups: list[dict] = []
     skipped_groups = 0
+    explicitly_skipped_groups = 0
+    unreviewed_groups = 0
 
     settings = db.get_settings(conn)
     max_distance = settings["similarity_distance"]
 
     if mode == "approved":
         total_report_groups = conn.execute("SELECT COUNT(*) FROM report").fetchone()[0]
+        explicitly_skipped_groups = conn.execute(
+            "SELECT COUNT(*) FROM report r "
+            "INNER JOIN group_decisions d ON d.group_key = r.group_key "
+            "WHERE d.status = 'skipped'"
+        ).fetchone()[0]
+        active_moved = _active_quarantined_sources(conn)
         rows = conn.execute(
             "SELECT r.*, d.keep_path AS decision_keep_path "
             "FROM report r "
@@ -497,6 +528,7 @@ def plan_quarantine(
             "WHERE d.status = 'approved' "
             "ORDER BY r.wasted_bytes DESC, r.group_id ASC"
         ).fetchall()
+        approved_group_count = 0
         for r in rows:
             entry = _extract_group_from_report_row(
                 r,
@@ -504,9 +536,25 @@ def plan_quarantine(
                 exact_only=False,
                 max_distance=max_distance,
             )
-            if entry is not None:
-                raw_groups.append(entry)
-        skipped_groups = max(0, total_report_groups - len(raw_groups))
+            if entry is None:
+                continue
+            approved_group_count += 1
+            remaining_paths = [
+                p
+                for p in entry["remove_paths"]
+                if not (
+                    os.path.normcase(os.path.abspath(p)) in active_moved and not os.path.exists(p)
+                )
+            ]
+            if not remaining_paths:
+                continue
+            entry["remove_paths"] = remaining_paths
+            entry["exact_remove_set"] = entry["exact_remove_set"] & set(remaining_paths)
+            raw_groups.append(entry)
+        skipped_groups = max(0, total_report_groups - approved_group_count)
+        unreviewed_groups = max(
+            0, total_report_groups - approved_group_count - explicitly_skipped_groups
+        )
 
     elif mode == "exact_only":
         rows = conn.execute(
@@ -655,6 +703,8 @@ def plan_quarantine(
             "similar_files": similar_files,
             "similar_bytes": similar_bytes,
             "skipped_groups": skipped_groups,
+            "explicitly_skipped_groups": explicitly_skipped_groups,
+            "unreviewed_groups": unreviewed_groups,
         },
     }
 
@@ -1040,11 +1090,18 @@ def _cleanup_empty_quarantine_dirs(dest_path: str) -> None:
         current = parent
 
 
-def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
+def undo_batch(
+    conn: sqlite3.Connection,
+    batch_id: int | None = None,
+    *,
+    dry_run: bool = False,
+) -> dict:
     """Restore files quarantined in *batch_id* (or the latest non-undone batch).
 
     Never overwrites a file that now occupies ``source_path``: any conflict is
     skipped cleanly, recorded as ``undo_conflict``, and kept safe in quarantine.
+    If the drive/root containing the batch is unreachable, stops immediately
+    without modifying any rows so Undo remains available once reconnected.
     """
     if batch_id is None:
         row = conn.execute(
@@ -1055,10 +1112,13 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
             return {
                 "batch_id": None,
                 "restored": 0,
+                "would_restore": 0,
                 "conflicts": 0,
+                "size_mismatches": 0,
                 "missing": 0,
                 "errors": 0,
                 "fully_undone": True,
+                "drive_disconnected": False,
                 "details": [],
             }
         batch_id = int(row["batch_id"])
@@ -1072,13 +1132,42 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
     moves = conn.execute(
         "SELECT id, group_key, source_path, dest_path, size_bytes, status "
         "FROM quarantine_moves "
-        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict') "
+        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict', 'undo_missing') "
         "ORDER BY id DESC",
         (batch_id,),
     ).fetchall()
 
+    # Preflight drive/root reachability before touching any row or marking missing.
+    checked_roots: set[str] = set()
+    for m in moves:
+        src_root = _source_root_from_quarantine_dest(m["dest_path"])
+        if src_root and src_root not in checked_roots:
+            checked_roots.add(src_root)
+            if not os.path.isdir(src_root):
+                msg = (
+                    f"Couldn't reach {src_root} because the drive or folder is disconnected. "
+                    "Plug it back in and click Undo again — your files are still safe."
+                )
+                log.warning("undo_batch(%s) aborted: %s", batch_id, msg)
+                return {
+                    "batch_id": batch_id,
+                    "restored": 0,
+                    "would_restore": 0,
+                    "conflicts": 0,
+                    "size_mismatches": 0,
+                    "missing": 0,
+                    "errors": 0,
+                    "fully_undone": False,
+                    "drive_disconnected": True,
+                    "disconnected_root": src_root,
+                    "error": msg,
+                    "details": [],
+                }
+
     restored = 0
+    would_restore = 0
     conflicts = 0
+    size_mismatches = 0
     missing = 0
     errors = 0
     details: list[dict] = []
@@ -1088,15 +1177,27 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
         group_key = m["group_key"]
         source_path = m["source_path"]
         dest_path = m["dest_path"]
-        size_bytes = m["size_bytes"] or 0
+        raw_size_bytes = m["size_bytes"]
+        size_bytes = int(raw_size_bytes) if raw_size_bytes is not None else 0
         move_status = m["status"]
 
         # Crash recovery for interrupted 'moving' rows:
-        # If source still exists and dest does not, the crash happened before moving.
         if move_status == "moving":
             src_exists = os.path.lexists(source_path)
             dst_exists = os.path.isfile(dest_path)
             if src_exists and not dst_exists:
+                if dry_run:
+                    details.append(
+                        {
+                            "move_id": move_id,
+                            "group_key": group_key,
+                            "source_path": source_path,
+                            "dest_path": dest_path,
+                            "size_bytes": size_bytes,
+                            "status": "already_at_source",
+                        }
+                    )
+                    continue
                 conn.execute(
                     "UPDATE quarantine_moves SET status = 'undone', error = NULL WHERE id = ?",
                     (move_id,),
@@ -1113,16 +1214,59 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
                     }
                 )
                 continue
+            # Crash between os.link(src, dst) and os.unlink(src): both point to the same inode.
+            if src_exists and dst_exists:
+                try:
+                    is_same = os.path.samefile(source_path, dest_path)
+                except OSError:
+                    is_same = False
+                if is_same:
+                    if dry_run:
+                        would_restore += 1
+                        details.append(
+                            {
+                                "move_id": move_id,
+                                "group_key": group_key,
+                                "source_path": source_path,
+                                "dest_path": dest_path,
+                                "size_bytes": size_bytes,
+                                "status": "would_restore",
+                            }
+                        )
+                        continue
+                    try:
+                        os.unlink(dest_path)
+                        _cleanup_empty_quarantine_dirs(dest_path)
+                        conn.execute(
+                            "UPDATE quarantine_moves SET status = 'undone', error = NULL "
+                            "WHERE id = ?",
+                            (move_id,),
+                        )
+                        conn.commit()
+                        details.append(
+                            {
+                                "move_id": move_id,
+                                "group_key": group_key,
+                                "source_path": source_path,
+                                "dest_path": dest_path,
+                                "size_bytes": size_bytes,
+                                "status": "undone",
+                            }
+                        )
+                        continue
+                    except OSError:
+                        pass
 
         if os.path.lexists(source_path):
             msg = f"Cannot restore {dest_path}: a file already exists at {source_path}"
             log.warning(msg)
             conflicts += 1
-            conn.execute(
-                "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
-                (msg, move_id),
-            )
-            conn.commit()
+            if not dry_run:
+                conn.execute(
+                    "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
+                    (msg, move_id),
+                )
+                conn.commit()
             details.append(
                 {
                     "move_id": move_id,
@@ -1140,11 +1284,12 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
             msg = f"Quarantined file is missing: {dest_path}"
             log.warning(msg)
             missing += 1
-            conn.execute(
-                "UPDATE quarantine_moves SET status = 'undo_missing', error = ? WHERE id = ?",
-                (msg, move_id),
-            )
-            conn.commit()
+            if not dry_run:
+                conn.execute(
+                    "UPDATE quarantine_moves SET status = 'undo_missing', error = ? WHERE id = ?",
+                    (msg, move_id),
+                )
+                conn.commit()
             details.append(
                 {
                     "move_id": move_id,
@@ -1158,25 +1303,28 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
             )
             continue
 
-        # Always verify file size matches recorded size_bytes before restoring
-        # (protects both first and repeated Undo retries on interrupted/modified files).
-        if size_bytes > 0:
+        # Always verify file size matches recorded size_bytes (including 0-byte files)
+        # before restoring — protects first and repeated Undo retries on tampered files.
+        if raw_size_bytes is not None or move_status == "moving":
             try:
                 actual_size = os.path.getsize(dest_path)
             except OSError:
                 actual_size = -1
-            if actual_size != size_bytes:
+            if raw_size_bytes is None or actual_size != size_bytes:
                 msg = (
                     f"Cannot auto-restore {dest_path}: "
-                    f"size mismatch ({actual_size} vs {size_bytes})"
+                    f"size mismatch ({actual_size} vs {raw_size_bytes})"
                 )
                 log.warning(msg)
                 conflicts += 1
-                conn.execute(
-                    "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? WHERE id = ?",
-                    (msg, move_id),
-                )
-                conn.commit()
+                size_mismatches += 1
+                if not dry_run:
+                    conn.execute(
+                        "UPDATE quarantine_moves SET status = 'undo_conflict', error = ? "
+                        "WHERE id = ?",
+                        (msg, move_id),
+                    )
+                    conn.commit()
                 details.append(
                     {
                         "move_id": move_id,
@@ -1189,6 +1337,20 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
                     }
                 )
                 continue
+
+        if dry_run:
+            would_restore += 1
+            details.append(
+                {
+                    "move_id": move_id,
+                    "group_key": group_key,
+                    "source_path": source_path,
+                    "dest_path": dest_path,
+                    "size_bytes": size_bytes,
+                    "status": "would_restore",
+                }
+            )
+            continue
 
         try:
             _move_without_overwrite(dest_path, source_path, allow_rename=False)
@@ -1253,13 +1415,27 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
             }
         )
 
+    if dry_run:
+        return {
+            "batch_id": batch_id,
+            "restored": 0,
+            "would_restore": would_restore,
+            "conflicts": conflicts,
+            "size_mismatches": size_mismatches,
+            "missing": missing,
+            "errors": errors,
+            "fully_undone": False,
+            "drive_disconnected": False,
+            "details": details,
+        }
+
     remaining = conn.execute(
         "SELECT COUNT(*) FROM quarantine_moves "
-        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict')",
+        "WHERE batch_id = ? AND status IN ('moved', 'moving', 'undo_conflict', 'undo_missing')",
         (batch_id,),
     ).fetchone()[0]
 
-    fully_undone = remaining == 0 and conflicts == 0 and errors == 0
+    fully_undone = remaining == 0 and missing == 0 and conflicts == 0 and errors == 0
     if fully_undone:
         conn.execute(
             "UPDATE quarantine_batches SET undone_at = ? WHERE batch_id = ?",
@@ -1270,9 +1446,12 @@ def undo_batch(conn: sqlite3.Connection, batch_id: int | None = None) -> dict:
     return {
         "batch_id": batch_id,
         "restored": restored,
+        "would_restore": 0,
         "conflicts": conflicts,
+        "size_mismatches": size_mismatches,
         "missing": missing,
         "errors": errors,
         "fully_undone": fully_undone,
+        "drive_disconnected": False,
         "details": details,
     }

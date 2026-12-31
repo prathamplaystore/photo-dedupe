@@ -41,6 +41,12 @@
     pendingBulkStrategy: null,
     pendingBulkSource: null, // 'review' | 'quarantine'
     pollTimer: null,
+    actionInFlight: false,
+    step4Armed: false,
+    step4ArmTimer: null,
+    detectedPhones: [],
+    phoneBannerDismissed: false,
+    phoneHelpTab: "android",
   };
 
   function formatBytes(bytes) {
@@ -83,7 +89,12 @@
       data = {};
     }
     if (!res.ok) {
-      const err = new Error(data.error || `Request failed (${res.status}).`);
+      let message = data.error || `Request failed (${res.status}).`;
+      if (res.status === 403 && !SESSION_TOKEN) {
+        message =
+          "This browser tab isn't connected to the running photodedupe app. Double-click photodedupe to open a fresh session.";
+      }
+      const err = new Error(message);
       err.status = res.status;
       throw err;
     }
@@ -126,6 +137,27 @@
     });
 
     updateStickyBar();
+    renderLastBatchBanner();
+
+    if (state.step4ArmTimer) {
+      clearTimeout(state.step4ArmTimer);
+      state.step4ArmTimer = null;
+    }
+    if (stepNum === 4) {
+      // Prevent accidental double-click on "Finalize →" from firing "Move to quarantine".
+      state.step4Armed = false;
+      $("move-to-quarantine-btn").disabled = true;
+      state.step4ArmTimer = setTimeout(() => {
+        state.step4Armed = true;
+        const plan = state.quarantinePlan;
+        const copies = plan ? plan.total_files : 0;
+        if (state.step === 4 && state.quarantineView === "plan") {
+          $("move-to-quarantine-btn").disabled = copies === 0;
+        }
+      }, 500);
+    } else {
+      state.step4Armed = false;
+    }
 
     if (stepNum === 2) {
       refreshScanStatus();
@@ -141,6 +173,22 @@
     }
   }
 
+  function renderLastBatchBanner() {
+    const undoBatch = state.activeUndoBatch;
+    const onEligibleStep =
+      state.step === 1 || (state.step === 4 && state.quarantineView === "plan");
+    const showLastBatch = Boolean(undoBatch && onEligibleStep);
+    $("last-batch-banner").classList.toggle("hidden", !showLastBatch);
+    if (showLastBatch) {
+      const n = undoBatch.file_count || 0;
+      const word = n === 1 ? "copy" : "copies";
+      $("last-batch-title").textContent =
+        `Last quarantine batch (#${undoBatch.batch_id}): ${n} ${word} (${formatBytes(undoBatch.total_bytes || 0)})`;
+      $("last-batch-sub").textContent =
+        `Saved in ${undoBatch.quarantine_root} — Undo anytime even after refreshing or restarting.`;
+    }
+  }
+
   function updateStickyBar() {
     const bar = $("sticky-bar");
     const counts = (state.appState && state.appState.counts) || {};
@@ -153,7 +201,7 @@
     const bytes = plan ? plan.total_bytes : 0;
     const copyWord = copies === 1 ? "copy" : "copies";
     $("sticky-count").textContent = `${copies} ${copyWord} approved to quarantine`;
-    $("sticky-space").textContent = `${formatBytes(bytes)} to free · Nothing deleted`;
+    $("sticky-space").textContent = `${formatBytes(bytes)} to move · Nothing deleted`;
     $("go-quarantine-plan-btn").disabled = copies === 0;
   }
 
@@ -204,6 +252,7 @@
       state.quarantinePlan = null;
     }
     updateStickyBar();
+    renderLastBatchBanner();
     return data;
   }
 
@@ -252,6 +301,7 @@
       input.addEventListener("input", () => {
         const i = Number(input.dataset.idx);
         state.folders[i] = input.value;
+        updatePhonePathWarning();
       });
     });
 
@@ -270,6 +320,91 @@
     });
 
     $("add-folder-btn").disabled = state.folders.length >= MAX_FOLDERS;
+    updatePhonePathWarning();
+  }
+
+  function detectPhonePathKind(paths) {
+    for (const raw of paths || []) {
+      const p = String(raw || "").trim().replace(/^["']|["']$/g, "");
+      if (!p) continue;
+      if (/[\\/]crossdevice[\\/]/i.test(p) || /[\\/]crossdevice$/i.test(p)) {
+        return "crossdevice";
+      }
+      if (/^this pc[\\/]/i.test(p)) {
+        return "mtp";
+      }
+    }
+    return null;
+  }
+
+  function updatePhonePathWarning() {
+    const kind = detectPhonePathKind(state.folders);
+    const box = $("phone-path-warning");
+    if (!kind) {
+      box.classList.add("hidden");
+      return;
+    }
+    if (kind === "crossdevice") {
+      $("phone-path-warning-title").textContent =
+        "This looks like a Windows Phone Link (CrossDevice) folder";
+      $("phone-path-warning-text").textContent =
+        "Phone Link folders are wireless shortcuts, not real local storage — scans here usually find 0 files. Copy photos over USB or mount the phone as a drive letter instead.";
+    } else {
+      $("phone-path-warning-title").textContent =
+        "Phones under 'This PC' can't be scanned directly";
+      $("phone-path-warning-text").textContent =
+        "Windows doesn't give USB phones a drive letter (like E:\\), so apps can't open 'This PC\\...' paths directly. Copy the photos over USB or mount the phone as a drive letter.";
+    }
+    box.classList.remove("hidden");
+  }
+
+  function renderDetectedPhones() {
+    const banner = $("phone-detected-banner");
+    const phones = state.detectedPhones || [];
+    if (state.phoneBannerDismissed || phones.length === 0) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const names = phones.map((p) => p.name).join(", ");
+    $("phone-detected-title").textContent =
+      phones.length === 1
+        ? `Phone detected over USB: ${names}`
+        : `Phones detected over USB: ${names}`;
+    banner.classList.remove("hidden");
+  }
+
+  async function refreshDetectedPhones() {
+    try {
+      const res = await api("GET", "/api/phones");
+      state.detectedPhones = Array.isArray(res.phones) ? res.phones : [];
+      renderDetectedPhones();
+    } catch (_) {
+      // Non-critical hint; ignore errors silently.
+    }
+  }
+
+  function setPhoneHelpTab(tab) {
+    const next = tab === "iphone" ? "iphone" : "android";
+    state.phoneHelpTab = next;
+    $("phone-tab-android").classList.toggle("active", next === "android");
+    $("phone-tab-android").setAttribute("aria-selected", String(next === "android"));
+    $("phone-tab-iphone").classList.toggle("active", next === "iphone");
+    $("phone-tab-iphone").setAttribute("aria-selected", String(next === "iphone"));
+    $("phone-panel-android").classList.toggle("hidden", next !== "android");
+    $("phone-panel-iphone").classList.toggle("hidden", next !== "iphone");
+  }
+
+  function openPhoneHelpModal(preferredTab) {
+    let tab = preferredTab;
+    if (!tab && state.detectedPhones.length > 0) {
+      tab = state.detectedPhones[0].kind === "iphone" ? "iphone" : "android";
+    }
+    setPhoneHelpTab(tab || "android");
+    $("phone-help-modal").classList.remove("hidden");
+  }
+
+  function closePhoneHelpModal() {
+    $("phone-help-modal").classList.add("hidden");
   }
 
   async function pickFolderAt(idx) {
@@ -296,6 +431,7 @@
   }
 
   async function startScan() {
+    if (state.actionInFlight) return;
     setInlineError("step1-error", "");
     const drives = [];
     state.folders.forEach((raw) => {
@@ -310,12 +446,17 @@
       setInlineError("step1-error", "Choose at least one photo folder before starting the scan.");
       return;
     }
+    state.actionInFlight = true;
+    $("start-scan-btn").disabled = true;
     try {
       const snap = await api("POST", "/api/scan/start", { drives });
       renderScanStatus(snap);
       goToStep(2);
     } catch (err) {
       setInlineError("step1-error", err.message);
+    } finally {
+      state.actionInFlight = false;
+      $("start-scan-btn").disabled = false;
     }
   }
 
@@ -389,30 +530,58 @@
     }
 
     const pauseBtn = $("pause-resume-btn");
+    const cancelBtn = $("cancel-scan-btn");
     const contBtn = $("continue-review-btn");
 
     if (snap.state === "completed") {
       $("scan-heading").textContent = "Scan complete";
+      $("scan-subheading").textContent = "Your scan finished safely. Nothing was changed.";
       $("scan-meta-text").textContent = "Read-only scan finished — 0 files changed.";
       pauseBtn.textContent = "Pause";
       pauseBtn.disabled = true;
+      cancelBtn.disabled = true;
       contBtn.disabled = false;
     } else if (snap.state === "paused" || snap.state === "disconnected") {
       $("scan-heading").textContent = snap.state === "disconnected" ? "Drive disconnected — scan paused" : "Scan paused";
+      $("scan-subheading").textContent =
+        snap.state === "disconnected"
+          ? "Check the folder path or plug the drive back in, then click Resume — or click Cancel scan."
+          : "Progress is saved locally. Resume anytime, or click Cancel scan.";
       $("scan-meta-text").textContent = "Progress saved locally. Resume anytime.";
       pauseBtn.textContent = "Resume";
       pauseBtn.disabled = false;
+      cancelBtn.disabled = false;
       contBtn.disabled = true;
     } else if (snap.state === "running") {
       $("scan-heading").textContent = "Scanning your folders (read-only)";
+      $("scan-subheading").textContent = "You can pause or cancel anytime — your progress is saved locally.";
       $("scan-meta-text").textContent = "Read-only scan in progress — 0 files changed.";
       pauseBtn.textContent = "Pause";
       pauseBtn.disabled = false;
+      cancelBtn.disabled = false;
       contBtn.disabled = true;
     } else {
       $("scan-heading").textContent = "Ready to scan";
+      $("scan-subheading").textContent = "Pick folders on Step 1 to start a read-only scan.";
+      $("scan-meta-text").textContent = "Read-only scan — 0 files changed.";
+      pauseBtn.textContent = "Pause";
       pauseBtn.disabled = true;
+      cancelBtn.disabled = true;
       contBtn.disabled = !(state.appState && state.appState.counts && state.appState.counts.groups > 0);
+    }
+  }
+
+  async function cancelScan(returnToStep1) {
+    try {
+      const next = await api("POST", "/api/scan/cancel", {});
+      stopPolling();
+      renderScanStatus(next);
+      await refreshState();
+      if (returnToStep1) {
+        goToStep(1);
+      }
+    } catch (err) {
+      showGlobalBanner(err.message);
     }
   }
 
@@ -477,11 +646,47 @@
 
   function renderReview() {
     const counts = (state.appState && state.appState.counts) || {};
+    const scanState =
+      state.appState && state.appState.scan_status ? state.appState.scan_status.state : "idle";
     const totalAll = counts.groups || 0;
     $("review-empty-state").classList.toggle("hidden", totalAll > 0);
     $("review-main-view").classList.toggle("hidden", totalAll === 0);
     updateStickyBar();
-    if (totalAll === 0) return;
+    if (totalAll === 0) {
+      const emptyBtn = $("empty-pick-again-btn");
+      const emptyPhoneBtn = $("empty-phone-help-btn");
+      const rootPaths = ((state.appState && state.appState.scan_roots) || []).map((r) => r.path);
+      const scannedPhoneStub = detectPhonePathKind(rootPaths);
+      emptyPhoneBtn.classList.add("hidden");
+      if (scanState === "running" || scanState === "paused" || scanState === "disconnected") {
+        $("review-empty-heading").textContent =
+          scanState === "running" ? "Scan still running" : "Scan paused";
+        $("review-empty-text").textContent =
+          "Finish your scan on Step 2 to see duplicate groups. Your photos were never changed.";
+        emptyBtn.textContent = "Back to Scan";
+        emptyBtn.dataset.targetStep = "2";
+      } else if ((counts.files || 0) === 0 && scannedPhoneStub) {
+        $("review-empty-heading").textContent = "0 photos found in phone shortcut folder";
+        $("review-empty-text").textContent =
+          "Windows Phone Link (CrossDevice) folders are virtual shortcuts, not real local storage. Follow the quick phone steps to scan your Android or iPhone.";
+        emptyBtn.textContent = "Pick different folders";
+        emptyBtn.dataset.targetStep = "1";
+        emptyPhoneBtn.classList.remove("hidden");
+      } else if ((counts.files || 0) === 0 && scanState !== "completed") {
+        $("review-empty-heading").textContent = "No folders scanned yet";
+        $("review-empty-text").textContent =
+          "Choose one or more photo folders on Step 1 to run a read-only scan.";
+        emptyBtn.textContent = "Pick folders";
+        emptyBtn.dataset.targetStep = "1";
+      } else {
+        $("review-empty-heading").textContent = "All clear";
+        $("review-empty-text").textContent =
+          "No duplicates found in these folders. Your photos were never changed.";
+        emptyBtn.textContent = "Pick different folders";
+        emptyBtn.dataset.targetStep = "1";
+      }
+      return;
+    }
 
     document.querySelectorAll(".filter-pill").forEach((pill) => {
       pill.classList.toggle("active", pill.dataset.filter === state.filter);
@@ -499,8 +704,12 @@
     const allExactApproved = exactCount > 0 && approvedExact >= exactCount;
     $("bulk-exact-text").innerHTML = allExactApproved
       ? `<strong>${exactCount} exact ${exactCount === 1 ? "group" : "groups"}</strong> approved (keeping the best copy in each).`
-      : `<strong>${exactCount} exact ${exactCount === 1 ? "group" : "groups"}</strong> are byte-for-byte identical.`;
-    $("bulk-exact-btn").textContent = allExactApproved ? "Exact copies approved ✓ (undo)" : `Approve all ${exactCount} exact`;
+      : `<strong>${exactCount} exact ${exactCount === 1 ? "group" : "groups"}</strong> ${exactCount === 1 ? "is" : "are"} byte-for-byte identical.`;
+    $("bulk-exact-btn").textContent = allExactApproved
+      ? "Exact copies approved ✓ (undo)"
+      : exactCount === 1
+      ? "Approve 1 exact group"
+      : `Approve all ${exactCount} exact`;
     $("bulk-exact-btn").classList.toggle("btn-active", allExactApproved);
 
     const activeStrat = plan ? plan.similar_strategy : null;
@@ -541,8 +750,8 @@
     $("group-title").textContent = keeper ? keeper.filename : `Group ${g.group_id}`;
     $("group-match-tag").textContent =
       g.match_type === "exact"
-        ? `Exact copy · ${formatBytes(g.wasted_bytes)} to free`
-        : `Smaller & similar · ${formatBytes(g.wasted_bytes)} to free`;
+        ? `Exact copy · ${formatBytes(g.wasted_bytes)} to move`
+        : `Smaller & similar · ${formatBytes(g.wasted_bytes)} to move`;
 
     const decTag = $("group-decision-tag");
     decTag.classList.remove("hidden", "approved", "skipped");
@@ -561,11 +770,13 @@
     $("approve-group-btn").classList.toggle("btn-active", g.decision_status === "approved");
 
     const reasons = (g.keeper_reasons || []).join(" · ");
+    const isCustomPick = g.strategy === "manual" && g.selected_keep !== g.recommended_keep;
+    const keeperPrefix = isCustomPick ? "Chosen keeper" : "Suggested keeper";
     $("group-why-note").textContent =
       g.decision_status === "skipped"
         ? "This group is skipped — all copies stay untouched."
         : reasons
-        ? `Suggested keeper: ${reasons}.`
+        ? `${keeperPrefix}: ${reasons}.`
         : "Suggested keeper based on file details and folder location.";
 
     // Pin selected keeper first so comparison stays steady across 2 or 3+ copies.
@@ -576,17 +787,39 @@
     ordered.forEach((m) => {
       const skipped = g.decision_status === "skipped";
       const isKeep = !skipped && m.is_selected_keep;
+      const alreadyMoved = Boolean(m.already_quarantined);
+      const outsideRange = !skipped && !isKeep && !alreadyMoved && m.will_move === false;
       const card = document.createElement("div");
-      card.className = "photo-card " + (skipped ? "is-skipped" : isKeep ? "is-keep" : "is-quarantine");
+      card.className =
+        "photo-card " +
+        (skipped || alreadyMoved || outsideRange
+          ? "is-skipped"
+          : isKeep
+          ? "is-keep"
+          : "is-quarantine");
 
-      const badgeClass = skipped ? "skipped" : isKeep ? "keep" : "quarantine";
-      const badgeText = skipped ? "Kept (skipped)" : isKeep ? "Keep" : "Move to quarantine";
+      const badgeClass =
+        skipped || alreadyMoved || outsideRange ? "skipped" : isKeep ? "keep" : "quarantine";
+      const badgeText = skipped
+        ? "Kept (skipped)"
+        : alreadyMoved
+        ? "In quarantine"
+        : outsideRange
+        ? "Kept (outside range)"
+        : isKeep
+        ? "Keep"
+        : "Move to quarantine";
       const cuesHtml = (m.cues || [])
         .map((c) => `<span class="cue-chip">${escapeHtml(c)}</span>`)
         .join("");
 
       const footerHtml = skipped
         ? `<span class="keep-note">Staying untouched</span>`
+        : alreadyMoved
+        ? `<span class="keep-note">Already moved to _duplicates_review</span>`
+        : outsideRange
+        ? `<span class="keep-note">Staying untouched (too different from chosen keeper)</span>
+           <button type="button" class="btn btn-secondary btn-sm keep-instead-btn" data-path="${escapeHtml(m.path)}">Keep this instead</button>`
         : isKeep
         ? `<span class="keep-note">✓ Staying in its original folder</span>`
         : `<span class="keep-note">Moves to _duplicates_review</span>
@@ -623,21 +856,35 @@
   }
 
   async function saveCurrentGroupDecision(status, advance) {
+    if (state.actionInFlight) return;
     const g = currentGroup();
     if (!g) return;
-    await api("POST", `/api/groups/${encodeURIComponent(g.group_key)}/decision`, {
-      status,
-      keep_path: g.selected_keep,
-    });
-    if (advance) {
-      if (state.currentIndex < state.groupTotal - 1) {
-        await loadGroups(state.currentIndex + 1);
+    state.actionInFlight = true;
+    $("footer-next-btn").disabled = true;
+    $("approve-group-btn").disabled = true;
+    $("skip-group-btn").disabled = true;
+    try {
+      await api("POST", `/api/groups/${encodeURIComponent(g.group_key)}/decision`, {
+        status,
+        keep_path: g.selected_keep,
+      });
+      if (advance) {
+        if (state.currentIndex < state.groupTotal - 1) {
+          await loadGroups(state.currentIndex + 1);
+        } else {
+          await refreshState();
+          goToStep(4);
+        }
       } else {
-        await refreshState();
-        goToStep(4);
+        await loadGroups(state.currentIndex);
       }
-    } else {
-      await loadGroups(state.currentIndex);
+    } catch (err) {
+      showGlobalBanner(err.message);
+    } finally {
+      state.actionInFlight = false;
+      $("footer-next-btn").disabled = false;
+      $("approve-group-btn").disabled = false;
+      $("skip-group-btn").disabled = false;
     }
   }
 
@@ -654,30 +901,40 @@
       state.pendingBulkSource = source;
 
       const n = preview.group_count || 0;
+      const keptCount = preview.kept_count || 0;
       const keptBytes = formatBytes(preview.kept_bytes || 0);
       const qCount = preview.quarantine_count || 0;
       const qBytes = formatBytes(preview.quarantine_bytes || 0);
 
       if (strategy === "keep_original") {
-        $("confirm-modal-title").textContent = `Confirm: Keep all ${n} originals?`;
+        $("confirm-modal-title").textContent =
+          n === 1 ? "Confirm: Keep 1 original?" : `Confirm: Keep all ${n} originals?`;
         $("modal-kept-text").innerHTML =
-          `<strong>${preview.kept_count} full-size originals</strong> (${keptBytes}) stay untouched in your folders.`;
+          `<strong>${keptCount} full-size ${keptCount === 1 ? "original" : "originals"}</strong> (${keptBytes}) ${keptCount === 1 ? "stays" : "stay"} untouched in your folders.`;
         $("modal-quarantined-text").innerHTML =
-          `<strong>${qCount} smaller / compressed copies</strong> (${qBytes}) will be queued for <span class="mono">_duplicates_review</span>.`;
+          `<strong>${qCount} smaller / compressed ${qCount === 1 ? "copy" : "copies"}</strong> (${qBytes}) will be queued for <span class="mono">_duplicates_review</span>.`;
         $("modal-confirm-btn").textContent = "Confirm: Keep all originals";
       } else {
-        $("confirm-modal-title").textContent = `Confirm: Keep all ${n} smaller / compressed copies?`;
+        $("confirm-modal-title").textContent =
+          n === 1
+            ? "Confirm: Keep 1 smaller / compressed copy?"
+            : `Confirm: Keep all ${n} smaller / compressed copies?`;
         $("modal-kept-text").innerHTML =
-          `<strong>${preview.kept_count} smaller / compressed copies</strong> (${keptBytes}) stay in your folders.`;
+          `<strong>${keptCount} smaller / compressed ${keptCount === 1 ? "copy" : "copies"}</strong> (${keptBytes}) ${keptCount === 1 ? "stays" : "stay"} in your folders.`;
         $("modal-quarantined-text").innerHTML =
-          `<strong>${qCount} full-size originals</strong> (${qBytes}) will be queued for <span class="mono">_duplicates_review</span> (reversible with Undo).`;
+          `<strong>${qCount} full-size ${qCount === 1 ? "original" : "originals"}</strong> (${qBytes}) will be queued for <span class="mono">_duplicates_review</span> (reversible with Undo).`;
         $("modal-confirm-btn").textContent = "Confirm: Keep all smaller copies";
       }
       const manualNote = $("modal-manual-note");
       const manualCount = preview.manual_preserved || 0;
+      const manualFiles = preview.manual_preserved_files || 0;
       if (manualCount > 0) {
+        const extra =
+          manualFiles > 0
+            ? ` (${manualFiles} ${manualFiles === 1 ? "file" : "files"} from ${manualCount === 1 ? "it is" : "them are"} already queued to move.)`
+            : "";
         manualNote.textContent =
-          `Your ${manualCount} hand-picked ${manualCount === 1 ? "group stays" : "groups stay"} untouched.`;
+          `Your ${manualCount} hand-picked ${manualCount === 1 ? "group keeps its custom choice" : "groups keep their custom choices"}.${extra}`;
         manualNote.classList.remove("hidden");
       } else {
         manualNote.classList.add("hidden");
@@ -729,46 +986,52 @@
     $("quarantine-plan-view").classList.toggle("hidden", state.quarantineView !== "plan");
     $("quarantine-done-view").classList.toggle("hidden", state.quarantineView !== "done");
     $("quarantine-undone-view").classList.toggle("hidden", state.quarantineView !== "undone");
-
-    const undoBatch = state.activeUndoBatch;
-    const showLastBatch = Boolean(undoBatch && state.quarantineView === "plan");
-    $("last-batch-banner").classList.toggle("hidden", !showLastBatch);
-    if (showLastBatch) {
-      const n = undoBatch.file_count || 0;
-      const word = n === 1 ? "copy" : "copies";
-      $("last-batch-title").textContent =
-        `Last quarantine batch (#${undoBatch.batch_id}): ${n} ${word} (${formatBytes(undoBatch.total_bytes || 0)})`;
-      $("last-batch-sub").textContent =
-        `Saved in ${undoBatch.quarantine_root} — Undo anytime even after refreshing or restarting.`;
-    }
+    renderLastBatchBanner();
 
     const plan = state.quarantinePlan;
     if (state.quarantineView === "plan" && plan) {
       const b = plan.breakdown || {};
       const copies = plan.total_files || 0;
+      const explicitSkipped =
+        typeof b.explicitly_skipped_groups === "number"
+          ? b.explicitly_skipped_groups
+          : b.skipped_groups || 0;
+      const unreviewed = typeof b.unreviewed_groups === "number" ? b.unreviewed_groups : 0;
+      const untouchedTotal = explicitSkipped + unreviewed;
+
       $("plan-copies-count").textContent = `${copies} ${copies === 1 ? "copy" : "copies"}`;
       $("plan-space-freed").textContent = formatBytes(plan.total_bytes || 0);
+      const noteParts = [];
+      if (explicitSkipped > 0) {
+        noteParts.push(`${explicitSkipped} skipped`);
+      }
+      if (unreviewed > 0) {
+        noteParts.push(`${unreviewed} not selected`);
+      }
       $("plan-skipped-note").textContent =
-        b.skipped_groups > 0
-          ? `${b.skipped_groups} skipped ${b.skipped_groups === 1 ? "group" : "groups"} left untouched`
-          : "All approved groups ready";
+        noteParts.length > 0
+          ? `${noteParts.join(" · ")} (left untouched)`
+          : copies > 0
+          ? "All approved groups ready"
+          : "Nothing queued to move";
       const roots = plan.quarantine_roots || [];
       $("plan-dest-path").textContent = roots.length ? roots.join(" · ") : "Inside each source drive";
-      $("move-to-quarantine-btn").disabled = copies === 0;
+      $("move-to-quarantine-btn").disabled = copies === 0 || !state.step4Armed;
 
       const strat = plan.similar_strategy;
+      const simCount = b.similar_files || 0;
       const similarDesc =
         strat === "keep_smaller"
-          ? `Keep smaller copies · Move ${b.similar_files || 0} originals to <span class="mono">_duplicates_review</span>`
+          ? `Keep smaller copies · Move ${simCount} ${simCount === 1 ? "original" : "originals"} to <span class="mono">_duplicates_review</span>`
           : strat === "custom"
-          ? `Custom per-group picks · Move ${b.similar_files || 0} to <span class="mono">_duplicates_review</span>`
-          : `Keep originals · Move ${b.similar_files || 0} smaller copies to <span class="mono">_duplicates_review</span>`;
+          ? `Custom per-group picks · Move ${simCount} to <span class="mono">_duplicates_review</span>`
+          : `Keep originals · Move ${simCount} smaller ${simCount === 1 ? "copy" : "copies"} to <span class="mono">_duplicates_review</span>`;
 
       $("plan-table-body").innerHTML = `
         <tr>
           <td><strong>Exact copies</strong> (photos &amp; videos)</td>
           <td>${b.exact_groups || 0}</td>
-          <td>Keep 1 original · Move ${b.exact_files || 0} to <span class="mono">_duplicates_review</span></td>
+          <td>Keep 1 original per group · Move ${b.exact_files || 0} to <span class="mono">_duplicates_review</span></td>
           <td>${formatBytes(b.exact_bytes || 0)}</td>
         </tr>
         <tr>
@@ -778,8 +1041,8 @@
           <td>${formatBytes(b.similar_bytes || 0)}</td>
         </tr>
         <tr>
-          <td><strong>Skipped groups</strong></td>
-          <td>${b.skipped_groups || 0}</td>
+          <td><strong>Not selected / skipped</strong></td>
+          <td>${untouchedTotal}</td>
           <td>Kept untouched in original folders</td>
           <td>0 B</td>
         </tr>
@@ -816,7 +1079,7 @@
         if (r.errors) extra += ` ${r.errors} could not be moved.`;
         if (warnings.length) extra += ` ${escapeHtml(warnings[0])}`;
         $("confirm-message").innerHTML =
-          `Moved ${r.moved} ${word} to <span class="mono">_duplicates_review</span> (${formatBytes(r.total_bytes)} freed). Nothing was deleted — click Undo anytime to put them back.${extra}`;
+          `Moved ${r.moved} ${word} to <span class="mono">_duplicates_review</span> (${formatBytes(r.total_bytes)} moved — delete that folder later to free space). Nothing was deleted — click Undo anytime to put them back.${extra}`;
         $("open-quarantine-btn").classList.remove("hidden");
         $("undo-move-btn").classList.remove("hidden");
         $("done-back-review-btn").classList.add("hidden");
@@ -828,16 +1091,43 @@
     if (state.quarantineView === "undone" && state.lastUndoResult) {
       const u = state.lastUndoResult;
       const word = u.restored === 1 ? "copy" : "copies";
-      const extra =
-        u.conflicts > 0
-          ? ` (${u.conflicts} skipped because a different file already exists at the original spot.)`
-          : " Nothing was lost.";
+      const sizeMismatches = u.size_mismatches || 0;
+      const pathConflicts = Math.max(0, (u.conflicts || 0) - sizeMismatches);
+      const missingCount = u.missing || 0;
+      const hasIssues = sizeMismatches > 0 || pathConflicts > 0 || missingCount > 0 || (u.errors || 0) > 0;
+
+      $("undo-heading").textContent =
+        u.restored === 0 && hasIssues
+          ? "Undo could not restore files"
+          : hasIssues
+          ? "Undo finished with items skipped"
+          : "Undo complete — your files are back";
+
+      const notes = [];
+      if (pathConflicts > 0) {
+        notes.push(
+          `${pathConflicts} skipped because a different file already exists at the original spot`
+        );
+      }
+      if (sizeMismatches > 0) {
+        notes.push(
+          `${sizeMismatches} skipped because the file in quarantine changed size since it was moved`
+        );
+      }
+      if (missingCount > 0) {
+        notes.push(`${missingCount} not found in quarantine`);
+      }
+      if (u.errors > 0) {
+        notes.push(`${u.errors} hit a filesystem error`);
+      }
+      const extra = notes.length > 0 ? ` (${notes.join("; ")}.)` : " Nothing was lost.";
       $("undo-message").innerHTML =
         `Restored ${u.restored} ${word} from <span class="mono">_duplicates_review</span> to their original folders.${extra}`;
     }
   }
 
   async function applyQuarantine() {
+    if (!state.step4Armed) return;
     setInlineError("step4-error", "");
     $("move-to-quarantine-btn").disabled = true;
     try {
@@ -863,9 +1153,13 @@
       const res = await api("POST", "/api/quarantine/undo", batchId ? { batch_id: batchId } : {});
       state.lastUndoResult = res;
       state.quarantineView = "undone";
+      if (state.step !== 4) {
+        goToStep(4);
+      }
       await refreshState();
       renderQuarantine();
     } catch (err) {
+      showGlobalBanner(err.message);
       setInlineError("step4-error", err.message);
       const toast = $("quarantine-toast");
       toast.textContent = err.message;
@@ -973,6 +1267,8 @@
   renderFolderList();
 
   $("pause-resume-btn").addEventListener("click", togglePauseResume);
+  $("cancel-scan-btn").addEventListener("click", () => cancelScan(false));
+  $("error-cancel-btn").addEventListener("click", () => cancelScan(true));
   $("error-resume-btn").addEventListener("click", async () => {
     const next = await api("POST", "/api/scan/resume", {});
     renderScanStatus(next);
@@ -1026,7 +1322,10 @@
     state.quarantineView = "plan";
     goToStep(4);
   });
-  $("empty-pick-again-btn").addEventListener("click", () => goToStep(1));
+  $("empty-pick-again-btn").addEventListener("click", () => {
+    const target = Number($("empty-pick-again-btn").dataset.targetStep || "1");
+    goToStep(target);
+  });
   $("back-to-review-btn").addEventListener("click", () => goToStep(3));
   $("done-back-review-btn").addEventListener("click", () => {
     state.quarantineView = "plan";
@@ -1052,6 +1351,23 @@
   $("start-new-scan-btn").addEventListener("click", () => {
     state.quarantineView = "plan";
     goToStep(1);
+  });
+
+  $("open-phone-help-btn").addEventListener("click", () => openPhoneHelpModal());
+  $("phone-detected-help-btn").addEventListener("click", () => openPhoneHelpModal());
+  $("phone-warning-help-btn").addEventListener("click", () => openPhoneHelpModal("android"));
+  $("empty-phone-help-btn").addEventListener("click", () => openPhoneHelpModal("android"));
+  $("phone-detected-dismiss-btn").addEventListener("click", () => {
+    state.phoneBannerDismissed = true;
+    renderDetectedPhones();
+  });
+  $("close-phone-help-btn").addEventListener("click", closePhoneHelpModal);
+  $("got-it-phone-help-btn").addEventListener("click", closePhoneHelpModal);
+  $("phone-help-modal").addEventListener("click", (e) => {
+    if (e.target === $("phone-help-modal")) closePhoneHelpModal();
+  });
+  document.querySelectorAll("[data-phone-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setPhoneHelpTab(btn.dataset.phoneTab));
   });
 
   $("open-settings-btn").addEventListener("click", openSettingsDrawer);
@@ -1094,9 +1410,15 @@
     if (e.key === "Escape") {
       closeConfirmModal();
       closeSettingsDrawer();
+      closePhoneHelpModal();
       return;
     }
-    if (state.step === 3 && $("confirm-modal").classList.contains("hidden") && $("settings-drawer").classList.contains("hidden")) {
+    if (
+      state.step === 3 &&
+      $("confirm-modal").classList.contains("hidden") &&
+      $("settings-drawer").classList.contains("hidden") &&
+      $("phone-help-modal").classList.contains("hidden")
+    ) {
       if (e.target && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
       if (e.key === "ArrowLeft" && state.currentIndex > 0) {
         jumpToGroupIndex(state.currentIndex - 1);
@@ -1108,6 +1430,7 @@
 
   // Boot
   refreshState().then((data) => {
+    refreshDetectedPhones();
     if (data && data.scan_status && data.scan_status.state === "running") {
       goToStep(2);
     }

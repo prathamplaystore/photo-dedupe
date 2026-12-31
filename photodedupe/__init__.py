@@ -5,4 +5,4 @@ deleted except by the explicit, separately-run ``apply`` step. See
 ``dedupe_spec.md`` for the full design.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"

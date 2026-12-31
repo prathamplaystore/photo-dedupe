@@ -24,7 +24,7 @@ from . import db, hashphase, phashphase
 
 _JUNK_FOLDER_RE = re.compile(r"(whatsapp|telegram|downloads|cache|\.thumbnails)", re.IGNORECASE)
 _CACHE_THUMB_RE = re.compile(r"(\.thumbnails|(^|/)cache(/|$)|(^|/)thumbnails?(/|$))", re.IGNORECASE)
-_TINY_THUMB_BYTES = 30_000
+_TINY_THUMB_BYTES = 4_096
 
 # Immediate-parent folder names treated as generic camera-roll/auto-upload
 # dumps rather than deliberate organization. Case-insensitive exact match on

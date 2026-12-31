@@ -1384,6 +1384,232 @@ html, body {
   gap: 12px;
 }
 
+/* Phone detection banner, CrossDevice warning & Phone Help Modal */
+.add-folder-row {
+  justify-content: space-between;
+}
+
+.add-folder-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.phone-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.mini-info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.phone-info-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex: 0 0 22px;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: var(--quarantine-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  margin-top: 1px;
+}
+
+.phone-info-icon-sm {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  font-size: 11px;
+  margin-top: 0;
+}
+
+.phone-banner {
+  background: var(--quarantine-bg);
+  border: 1px solid var(--quarantine-border);
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.phone-banner-body {
+  flex: 1;
+}
+
+.phone-banner-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.phone-banner-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.phone-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.phone-error-banner {
+  background: var(--quarantine-bg);
+  border: 1px solid #F59E0B;
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.phone-error-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #92400E;
+  margin-bottom: 4px;
+}
+
+.phone-error-banner p {
+  margin: 0 0 10px;
+  color: #78350F;
+}
+
+.phone-modal-box {
+  max-width: 600px;
+}
+
+.phone-modal-body {
+  gap: 14px;
+}
+
+.phone-why-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 11px 13px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.phone-why-box strong {
+  color: var(--text-primary);
+}
+
+.phone-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  background: var(--bg-canvas);
+  padding: 4px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+}
+
+.phone-tab {
+  padding: 6px 16px;
+  border-radius: var(--radius-btn);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.phone-tab.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.phone-opt-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: var(--bg-surface);
+}
+
+.phone-opt-card:last-child {
+  margin-bottom: 0;
+}
+
+.phone-opt-card.recommended {
+  border-color: #BFDBFE;
+  background: #F8FBFF;
+}
+
+.phone-opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.phone-opt-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.phone-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--keep-bg);
+  color: var(--keep-fg);
+  border: 1px solid var(--keep-border);
+}
+
+.phone-pill-blue {
+  background: var(--primary-tint);
+  color: var(--primary);
+  border-color: #BFDBFE;
+}
+
+.phone-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.phone-steps li {
+  margin-bottom: 5px;
+}
+
+.phone-steps li strong {
+  color: var(--text-primary);
+}
+
 .setting-group {
   display: flex;
   flex-direction: column;

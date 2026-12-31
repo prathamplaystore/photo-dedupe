@@ -161,6 +161,117 @@ def pick_folder_native() -> dict:
     return {"path": None, "cancelled": False, "unsupported": True}
 
 
+def _classify_phone_kind(name: str, instance_id: str = "") -> str:
+    combined = f"{name} {instance_id}".lower()
+    if any(k in combined for k in ("iphone", "ipad", "apple", "vid_05ac")):
+        return "iphone"
+    return "android"
+
+
+def detect_connected_phones() -> list[dict[str, str]]:
+    """Best-effort, fast detection of USB phones (MTP/PTP) without reading storage.
+
+    Returns a list of ``{"name": str, "kind": "android" | "iphone"}``. Never
+    raises or blocks scans; returns ``[]`` if unavailable or timed out.
+    """
+    phones: list[dict[str, str]] = []
+    seen: set[str] = set()
+    if sys.platform == "win32":
+        ps_cmd = (
+            "Get-PnpDevice -Class WPD -Status OK -ErrorAction SilentlyContinue "
+            "| Where-Object { $_.InstanceId -like 'USB\\*' } "
+            "| Select-Object FriendlyName, InstanceId | ConvertTo-Json -Compress"
+        )
+        kwargs: dict = {
+            "capture_output": True,
+            "text": True,
+            "timeout": 4,
+            "check": False,
+        }
+        create_no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if create_no_window:
+            kwargs["creationflags"] = create_no_window
+        try:
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+                **kwargs,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        raw = (proc.stdout or "").strip()
+        if proc.returncode != 0 or not raw:
+            return []
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return []
+        items = parsed if isinstance(parsed, list) else [parsed]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("FriendlyName") or "").strip()
+            inst = str(item.get("InstanceId") or "").strip()
+            if not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            phones.append({"name": name, "kind": _classify_phone_kind(name, inst)})
+        return phones
+
+    if sys.platform == "darwin":
+        try:
+            proc = subprocess.run(
+                ["system_profiler", "SPUSBDataType", "-json"],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        raw = (proc.stdout or "").strip()
+        if proc.returncode != 0 or not raw:
+            return []
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return []
+
+        def _walk_usb(node: object) -> None:
+            if isinstance(node, list):
+                for child in node:
+                    _walk_usb(child)
+            elif isinstance(node, dict):
+                name = str(node.get("_name") or "").strip()
+                vendor = str(node.get("manufacturer") or "").strip()
+                low = f"{name} {vendor}".lower()
+                if (
+                    name
+                    and name.lower() not in seen
+                    and any(
+                        k in low
+                        for k in (
+                            "iphone",
+                            "ipad",
+                            "android",
+                            "galaxy",
+                            "pixel",
+                            "oneplus",
+                            "xiaomi",
+                        )
+                    )
+                ):
+                    seen.add(name.lower())
+                    phones.append({"name": name, "kind": _classify_phone_kind(name, vendor)})
+                for child in node.values():
+                    if isinstance(child, (list, dict)):
+                        _walk_usb(child)
+
+        _walk_usb(data)
+        return phones
+
+    return []
+
+
 def _open_folder_in_os(folder_path: str) -> None:
     if sys.platform == "win32":
         os.startfile(folder_path)  # type: ignore[attr-defined]
@@ -180,10 +291,18 @@ def _parse_json_list(raw: str | None) -> list:
     return parsed if isinstance(parsed, list) else []
 
 
-def _format_member(m: dict, *, selected_keep: str, recommended_keep: str) -> dict:
+def _format_member(
+    m: dict,
+    *,
+    selected_keep: str,
+    recommended_keep: str,
+    will_move: bool = True,
+    already_quarantined: bool = False,
+) -> dict:
     path = m["path"]
     ext = (m.get("ext") or os.path.splitext(path)[1]).lower()
     file_id = m["id"]
+    is_keep = path == selected_keep
     return {
         "file_id": file_id,
         "id": file_id,
@@ -202,7 +321,9 @@ def _format_member(m: dict, *, selected_keep: str, recommended_keep: str) -> dic
         "is_exact_remove": bool(m.get("is_exact_remove", False)),
         "distance_to_keep": m.get("distance_to_keep"),
         "is_recommended_keep": path == recommended_keep,
-        "is_selected_keep": path == selected_keep,
+        "is_selected_keep": is_keep,
+        "will_move": (not is_keep) and bool(will_move) and (not already_quarantined),
+        "already_quarantined": bool(already_quarantined),
         "thumb_url": f"/api/thumb/{file_id}",
     }
 
@@ -230,7 +351,8 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
 
     rows = conn.execute(
         "SELECT r.group_key, r.recommended_keep, r.members_json, "
-        "       d.status AS decision_status, d.strategy AS decision_strategy "
+        "       d.status AS decision_status, d.strategy AS decision_strategy, "
+        "       d.keep_path AS decision_keep_path "
         "FROM report r "
         "LEFT JOIN group_decisions d ON d.group_key = r.group_key "
         "WHERE r.match_type = 'near' "
@@ -244,6 +366,7 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
     quarantine_bytes = 0
     skipped_groups = 0
     manual_preserved = 0
+    manual_preserved_files = 0
     updates: list[tuple[str, str, str, str, float]] = []
     now = time.time()
 
@@ -254,12 +377,15 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
         if r["decision_status"] == "skipped":
             skipped_groups += 1
             continue
+        members = _enrich_members_for_picker(_parse_json_list(r["members_json"]))
+        if len(members) < 2:
+            continue
         # Preserve groups where the user manually picked a keeper by hand.
         if r["decision_status"] == "approved" and r["decision_strategy"] == "manual":
             manual_preserved += 1
-            continue
-        members = _enrich_members_for_picker(_parse_json_list(r["members_json"]))
-        if len(members) < 2:
+            keep_p = r["decision_keep_path"] or r["recommended_keep"]
+            manual_others = reportphase.filter_removals_by_distance(members, keep_p, max_distance)
+            manual_preserved_files += len(manual_others)
             continue
         keep = reportphase._pick_keep(members, strategy=strategy, match_type="near")
         others = reportphase.filter_removals_by_distance(members, keep["path"], max_distance)
@@ -282,6 +408,7 @@ def _compute_similar_bulk(conn: sqlite3.Connection, strategy: str) -> tuple[dict
         "quarantine_bytes": quarantine_bytes,
         "skipped_groups": skipped_groups,
         "manual_preserved": manual_preserved,
+        "manual_preserved_files": manual_preserved_files,
     }
     return summary, updates
 
@@ -303,8 +430,12 @@ def _active_similar_strategy(conn: sqlite3.Connection) -> str | None:
     return "custom"
 
 
+_TOKEN_QUERY_RE = re.compile(r"(token=)[^&\s\"']+", re.IGNORECASE)
+
+
 class _DedupeHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    # On Windows, SO_REUSEADDR lets two processes bind the same port simultaneously.
+    allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
 
     def __init__(
@@ -320,8 +451,12 @@ class _DedupeHTTPServer(ThreadingHTTPServer):
         self.db_path = db_path
         self.runner = runner
         self.token = token
+        # Separate read-only cookie secret so cross-port cookies on 127.0.0.1
+        # cannot be replayed as X-Session-Token on write endpoints.
+        self.cookie_token = secrets.token_urlsafe(32)
         self.cache_dir = cache_dir
         super().__init__(server_address, handler_cls)
+        self.cookie_name = f"{SESSION_COOKIE_NAME}_{self.server_port}"
 
 
 class _UIRequestHandler(BaseHTTPRequestHandler):
@@ -329,7 +464,12 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args) -> None:
-        log.debug("%s - " + format, self.address_string(), *args)
+        try:
+            rendered = format % args
+        except Exception:
+            rendered = f"{format} {args!r}"
+        sanitized = _TOKEN_QUERY_RE.sub(r"\1<redacted>", rendered)
+        log.debug("%s - %s", self.address_string(), sanitized)
 
     # --- security helpers ------------------------------------------------------
 
@@ -342,7 +482,18 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
     def _token_matches(self, candidate: str | None) -> bool:
         if not candidate:
             return False
-        return hmac.compare_digest(candidate, self.server.token)
+        try:
+            return hmac.compare_digest(candidate, self.server.token)
+        except TypeError:
+            return False
+
+    def _cookie_matches(self, candidate: str | None) -> bool:
+        if not candidate:
+            return False
+        try:
+            return hmac.compare_digest(candidate, self.server.cookie_token)
+        except TypeError:
+            return False
 
     def _cookie_token(self) -> str | None:
         raw = self.headers.get("Cookie")
@@ -353,7 +504,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
             cookie.load(raw)
         except Exception:
             return None
-        morsel = cookie.get(SESSION_COOKIE_NAME)
+        morsel = cookie.get(self.server.cookie_name)
         return morsel.value if morsel is not None else None
 
     def _header_token(self) -> str | None:
@@ -361,7 +512,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
         return val or None
 
     def _require_get_auth(self) -> bool:
-        return self._token_matches(self._cookie_token()) or self._token_matches(
+        return self._cookie_matches(self._cookie_token()) or self._token_matches(
             self._header_token()
         )
 
@@ -382,6 +533,8 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         if extra_headers:
             for k, v in extra_headers.items():
                 self.send_header(k, v)
@@ -450,7 +603,14 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_index(self, query: dict[str, list[str]]) -> None:
         q_tokens = query.get("token")
-        extra_headers: dict[str, str] = {"Cache-Control": "no-store"}
+        extra_headers: dict[str, str] = {
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": (
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self'; object-src 'none'; base-uri 'none'; "
+                "form-action 'none'; frame-ancestors 'none'"
+            ),
+        }
         authenticated = False
 
         if q_tokens is not None:
@@ -460,7 +620,8 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                 return
             authenticated = True
             extra_headers["Set-Cookie"] = (
-                f"{SESSION_COOKIE_NAME}={self.server.token}; HttpOnly; SameSite=Strict; Path=/"
+                f"{self.server.cookie_name}={self.server.cookie_token}; "
+                "HttpOnly; SameSite=Strict; Path=/"
             )
         elif self._require_get_auth():
             authenticated = True
@@ -518,6 +679,9 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
     def _dispatch_api_get(self, path: str, query: dict[str, list[str]]) -> None:
         if path == "/api/state":
             self._api_get_state()
+            return
+        if path == "/api/phones":
+            self._send_json(HTTPStatus.OK, {"phones": detect_connected_phones()})
             return
         if path == "/api/settings":
             self._api_get_settings()
@@ -587,7 +751,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                 "FROM quarantine_batches b "
                 "INNER JOIN quarantine_moves m "
                 "  ON m.batch_id = b.batch_id "
-                " AND m.status IN ('moved', 'moving', 'undo_conflict') "
+                " AND m.status IN ('moved', 'moving', 'undo_conflict', 'undo_missing') "
                 "WHERE b.undone_at IS NULL "
                 "GROUP BY b.batch_id "
                 "ORDER BY b.batch_id DESC LIMIT 1"
@@ -662,6 +826,9 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
         conn = db.connect(self.server.db_path)
         try:
+            settings = db.get_settings(conn)
+            max_distance = settings["similarity_distance"]
+            active_moved = quarantine._active_quarantined_sources(conn)
             total = conn.execute(f"SELECT COUNT(*) FROM report r {where_sql}").fetchone()[0]
             rows = conn.execute(
                 "SELECT r.*, d.status AS decision_status, d.keep_path AS decision_keep_path, "
@@ -686,24 +853,57 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
             raw_status = r["decision_status"]
             decision_status = raw_status if raw_status in ("approved", "skipped") else "pending"
+            strategy = r["decision_strategy"]
+            match_type = r["match_type"] or "exact"
+
+            enriched_members = _enrich_members_for_picker(raw_members)
+            if match_type == "near":
+                removable_paths = {
+                    m["path"]
+                    for m in reportphase.filter_removals_by_distance(
+                        enriched_members, selected_keep, max_distance
+                    )
+                }
+            else:
+                removable_paths = {p for p in member_paths if p != selected_keep}
 
             formatted_members = [
-                _format_member(m, selected_keep=selected_keep, recommended_keep=rec_keep)
+                _format_member(
+                    m,
+                    selected_keep=selected_keep,
+                    recommended_keep=rec_keep,
+                    will_move=(m["path"] in removable_paths),
+                    already_quarantined=(
+                        os.path.normcase(os.path.abspath(m["path"])) in active_moved
+                        and not os.path.exists(m["path"])
+                    ),
+                )
                 for m in raw_members
                 if isinstance(m, dict) and m.get("path")
             ]
 
             if formatted_members:
-                wasted = sum(
-                    m["size_bytes"] for m in formatted_members if not m["is_selected_keep"]
-                )
+                wasted = sum(m["size_bytes"] for m in formatted_members if m["will_move"])
             else:
                 wasted = int(r["wasted_bytes"] or 0)
 
-            match_type = r["match_type"] or "exact"
             has_exact_subcopies = match_type == "near" and any(
                 m["is_exact_remove"] for m in formatted_members
             )
+
+            # Keep keeper_reasons accurate after manual keeper swaps or keep_smaller choices.
+            keep_obj = next((m for m in enriched_members if m["path"] == selected_keep), None)
+            others_objs = [m for m in enriched_members if m["path"] != selected_keep]
+            if strategy == "manual" and selected_keep != rec_keep:
+                keeper_reasons = ["Hand-picked by you to keep"]
+            elif strategy == "keep_smaller" and match_type == "near" and keep_obj is not None:
+                keeper_reasons = reportphase._keeper_reasons(
+                    keep_obj, others_objs, strategy="keep_smaller", match_type="near"
+                )
+            elif selected_keep != rec_keep and keep_obj is not None:
+                keeper_reasons = ["Hand-picked by you to keep"]
+            else:
+                keeper_reasons = _parse_json_list(r["keeper_reasons_json"])
 
             groups_out.append(
                 {
@@ -717,8 +917,8 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                     "recommended_keep": rec_keep,
                     "selected_keep": selected_keep,
                     "decision_status": decision_status,
-                    "strategy": r["decision_strategy"],
-                    "keeper_reasons": _parse_json_list(r["keeper_reasons_json"]),
+                    "strategy": strategy,
+                    "keeper_reasons": keeper_reasons,
                     "has_exact_subcopies": has_exact_subcopies,
                     "members": formatted_members,
                 }
@@ -795,6 +995,7 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if not self._check_host():
+            self.close_connection = True
             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden host."})
             return
 
@@ -802,15 +1003,18 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if not path.startswith("/api/"):
+            self.close_connection = True
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
             return
 
         if not self._require_post_auth():
+            self.close_connection = True
             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Missing or invalid session token."})
             return
 
         body = self._read_json_body()
         if body is None:
+            self.close_connection = True
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON request body."})
             return
 
@@ -1225,6 +1429,10 @@ class _UIRequestHandler(BaseHTTPRequestHandler):
                     return
             finally:
                 conn.close()
+
+        if result.get("drive_disconnected"):
+            self._send_json(HTTPStatus.CONFLICT, result)
+            return
 
         self._send_json(HTTPStatus.OK, result)
 

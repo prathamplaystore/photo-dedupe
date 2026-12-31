@@ -40,3 +40,6 @@ SESSION_HANDOFF.md
 
 # local to-do list (can name people or private plans)
 TODOS.md
+
+# local persona QA logs and screenshots (can contain local folder paths)
+qa/

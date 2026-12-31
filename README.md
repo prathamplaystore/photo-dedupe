@@ -29,6 +29,11 @@ Because this free open-source app is not yet code-signed with a paid developer c
 2. Open the extracted `photodedupe` folder and double-click `photodedupe.exe`.
 3. In the blue *Windows protected your PC* popup, click **More info**, then click **Run anyway**.
 
+### Scanning photos from an Android phone or iPhone
+Windows and Mac treat plugged-in phones as media devices (MTP/PTP) with no normal drive letter, and Windows Phone Link (`CrossDevice`) folders are virtual shortcuts that show 0 files.
+- **Easiest (Mac & Windows):** Copy `DCIM` / `Pictures` / WhatsApp folders from your phone to a folder on your computer or external drive over USB first *(on Android, keep **Convert images and videos** OFF; on iPhone, set **Settings → Photos → Transfer to Mac or PC → Keep Originals**)*.
+- **Direct scan on Windows without copying (Android):** Turn on **USB debugging** and install free open-source **Dokan** + **AndroidDrive** so your phone mounts as a real drive letter (e.g. `E:\`), then pick `E:\DCIM` and `E:\Pictures` with **Settings → Drive speed → Gentle for USB (4)**.
+
 ---
 
 ## What it does to your photos (and what it never does)

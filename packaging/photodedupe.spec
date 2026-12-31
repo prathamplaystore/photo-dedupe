@@ -97,7 +97,7 @@ if sys.platform == "darwin":
         icon=None,
         bundle_identifier="com.prathamplaystore.photodedupe",
         info_plist={
-            "CFBundleShortVersionString": "2.0.0",
+            "CFBundleShortVersionString": "2.0.1",
             "NSHighResolutionCapable": True,
         },
     )

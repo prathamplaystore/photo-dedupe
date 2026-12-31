@@ -123,16 +123,23 @@ def test_security_host_cookie_and_csrf_guards(tmp_path: Path) -> None:
         status, _, _ = _request(port, "GET", "/?token=not-the-right-token")
         assert status == 403
 
-        # 3. Valid GET /?token=<token> -> 200 + HttpOnly; SameSite=Strict cookie.
+        # 3. Valid GET /?token=<token> -> 200 + port-scoped HttpOnly; SameSite=Strict cookie
+        #    with a distinct read-only secret + defense-in-depth security headers.
         status, headers, raw = _request(port, "GET", f"/?token={token}")
         assert status == 200
         assert b"<html" in raw.lower()
+        assert headers.get("x-frame-options") == "DENY"
+        assert headers.get("referrer-policy") == "no-referrer"
+        assert "frame-ancestors 'none'" in (headers.get("content-security-policy") or "")
         set_cookie = headers.get("set-cookie", "")
-        assert f"{ui_server.SESSION_COOKIE_NAME}={token}" in set_cookie
+        cookie_prefix = f"{ui_server.SESSION_COOKIE_NAME}_{port}="
+        assert cookie_prefix in set_cookie
         assert "httponly" in set_cookie.lower()
         assert "samesite=strict" in set_cookie.lower()
 
-        cookie_header = {"Cookie": f"{ui_server.SESSION_COOKIE_NAME}={token}"}
+        cookie_val = set_cookie.split(cookie_prefix, 1)[1].split(";", 1)[0]
+        assert cookie_val != token
+        cookie_header = {"Cookie": f"{cookie_prefix}{cookie_val}"}
 
         # 4. GET /api/* works with session cookie OR X-Session-Token header.
         status, _, raw = _request(port, "GET", "/api/state", headers=cookie_header)
@@ -142,7 +149,7 @@ def test_security_host_cookie_and_csrf_guards(tmp_path: Path) -> None:
         status, _, _ = _request(port, "GET", "/api/state", headers={"X-Session-Token": token})
         assert status == 200
 
-        # 5. POST /api/* with Cookie ONLY (no X-Session-Token) -> 403 (CSRF protection).
+        # 5. POST /api/* with Cookie ONLY or replaying cookie value as X-Session-Token -> 403.
         status, _, _ = _request(
             port,
             "POST",
@@ -155,10 +162,23 @@ def test_security_host_cookie_and_csrf_guards(tmp_path: Path) -> None:
         status, _, _ = _request(
             port,
             "POST",
+            "/api/settings",
+            body={"similarity_distance": 4},
+            headers={"X-Session-Token": cookie_val},
+        )
+        assert status == 403
+
+        status, _, _ = _request(
+            port,
+            "POST",
             "/api/quarantine/apply",
             body={},
             headers=cookie_header,
         )
+        assert status == 403
+
+        # Non-ASCII token returns clean 403 without dropping the connection.
+        status, _, _ = _request(port, "GET", "/?token=%C3%A9")
         assert status == 403
 
         # 6. Wrong Host header (DNS rebinding) -> 403 on both GET and POST.
@@ -942,3 +962,128 @@ def test_bulk_similar_preserves_manual_keepers_and_three_folder_scan_works(
         assert lb is not None
         assert lb["batch_id"] == bid
         assert lb["file_count"] == 1
+
+
+def test_keeper_swap_updates_reasons_and_unplugged_undo_returns_409(tmp_path: Path) -> None:
+    db_path = tmp_path / "dedupe.sqlite"
+    drive = tmp_path / "ExternalDrive"
+    orig = drive / "Album" / "sunset.jpg"
+    wa = drive / "WhatsApp Images" / "IMG-WA01.jpg"
+    _make_rich_jpeg(orig, size=(900, 600), seed=1, quality=94, exif_datetime="2024:08:01 10:00:00")
+    # Small (~12 KB) compressed WhatsApp copy: must still be picked under keep_smaller!
+    with Image.open(orig) as im:
+        wa.parent.mkdir(parents=True, exist_ok=True)
+        im.resize((450, 300), Image.Resampling.LANCZOS).save(wa, "JPEG", quality=45)
+    assert 4_096 < wa.stat().st_size < 30_000
+
+    with ui_server.create_server(db_path) as handle:
+        port = handle.port
+        auth = {"X-Session-Token": handle.token}
+
+        # Quoted path (Windows Explorer "Copy as path") works seamlessly.
+        status, _, _ = _request(
+            port,
+            "POST",
+            "/api/scan/start",
+            body={"drives": [{"label": "drive_a", "path": f'"{drive}"'}]},
+            headers=auth,
+        )
+        assert status == 200
+        assert handle.runner.wait(timeout=15.0)
+
+        # keep_smaller must genuinely pick the ~12 KB WhatsApp copy.
+        status, _, raw = _request(
+            port,
+            "POST",
+            "/api/groups/bulk",
+            body={"match_type": "similar", "strategy": "keep_smaller", "confirmed": True},
+            headers=auth,
+        )
+        assert status == 200
+        status, _, raw = _request(port, "GET", "/api/groups?filter=similar", headers=auth)
+        grp = json.loads(raw)["groups"][0]
+        assert grp["selected_keep"] == str(wa.resolve())
+        assert "Smaller copy to save space" in grp["keeper_reasons"]
+
+        # Manual keeper swap updates keeper_reasons instead of showing stale reasons.
+        status, _, _ = _request(
+            port,
+            "POST",
+            f"/api/groups/{grp['group_key']}/decision",
+            body={"status": "approved", "keep_path": str(wa.resolve())},
+            headers=auth,
+        )
+        assert status == 200
+        status, _, raw = _request(port, "GET", "/api/groups?filter=similar", headers=auth)
+        grp2 = json.loads(raw)["groups"][0]
+        assert grp2["keeper_reasons"] == ["Hand-picked by you to keep"]
+
+        # Apply quarantine -> plan drops to 0 copies -> simulate unplugged drive -> Undo returns 409!
+        status, _, raw = _request(port, "POST", "/api/quarantine/apply", body={}, headers=auth)
+        assert status == 200
+        apply_res = json.loads(raw)
+        assert apply_res["moved"] == 1
+        batch_id = apply_res["batch_id"]
+
+        status, _, raw = _request(port, "GET", "/api/quarantine/plan", headers=auth)
+        assert json.loads(raw)["total_files"] == 0
+
+        unplugged = tmp_path / "ExternalDrive_unplugged"
+        drive.rename(unplugged)
+        try:
+            status, _, raw = _request(
+                port,
+                "POST",
+                "/api/quarantine/undo",
+                body={"batch_id": batch_id},
+                headers=auth,
+            )
+            assert status == 409
+            body_err = json.loads(raw)
+            assert body_err["drive_disconnected"] is True
+            assert body_err["restored"] == 0
+
+            # Batch must STILL be offered in /api/state!
+            status, _, raw = _request(port, "GET", "/api/state", headers=auth)
+            assert json.loads(raw)["last_batch"]["batch_id"] == batch_id
+        finally:
+            unplugged.rename(drive)
+
+        # After reconnecting drive, Undo restores the file cleanly!
+        status, _, raw = _request(
+            port,
+            "POST",
+            "/api/quarantine/undo",
+            body={"batch_id": batch_id},
+            headers=auth,
+        )
+        assert status == 200
+        undo_res = json.loads(raw)
+        assert undo_res["restored"] == 1
+        assert undo_res["fully_undone"] is True
+        assert orig.is_file()
+
+
+def test_phones_endpoint_and_classification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert ui_server._classify_phone_kind("Apple iPhone", "USB\\VID_05AC&PID_12A8") == "iphone"
+    assert ui_server._classify_phone_kind("Galaxy S24 Ultra", "USB\\VID_04E8") == "android"
+
+    monkeypatch.setattr(
+        ui_server,
+        "detect_connected_phones",
+        lambda: [{"name": "Galaxy S24 Ultra", "kind": "android"}],
+    )
+    db_path = tmp_path / "dedupe.sqlite"
+    with ui_server.create_server(db_path) as handle:
+        port = handle.port
+        # Must require auth just like all /api/* routes.
+        status, _, _ = _request(port, "GET", "/api/phones")
+        assert status == 403
+
+        status, _, raw = _request(
+            port, "GET", "/api/phones", headers={"X-Session-Token": handle.token}
+        )
+        assert status == 200
+        assert json.loads(raw) == {"phones": [{"name": "Galaxy S24 Ultra", "kind": "android"}]}

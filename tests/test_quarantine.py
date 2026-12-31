@@ -914,8 +914,80 @@ def test_undo_recovers_interrupted_moving_row_and_checks_size(tmp_path):
         undo_res2_retry = quarantine.undo_batch(conn, batch_id=b2)
         assert undo_res2_retry["restored"] == 0
         assert undo_res2_retry["conflicts"] == 1
+        assert undo_res2_retry["size_mismatches"] == 1
         assert undo_res2_retry["fully_undone"] is False
         assert not src2.exists()
         assert dest2.is_file()
+    finally:
+        conn.close()
+
+
+def test_undo_dry_run_unplugged_drive_and_zero_byte_tamper(tmp_path, capsys):
+    """Regression tests for CLI --undo --dry-run, unplugged drive Undo, and 0-byte tamper guard."""
+    fx = _make_mixed_fixture(tmp_path)
+    conn = fx["conn"]
+    try:
+        res = quarantine.apply_quarantine(conn, mode="exact_only")
+        assert res["moved"] == 1
+        batch_id = res["batch_id"]
+        q_dest = fx["drive_b"] / quarantine.QUARANTINE_DIR_NAME / "Camera Roll" / "exact_dup.jpg"
+        assert q_dest.is_file()
+        assert not fx["dup_exact"].exists()
+
+        # 1. CLI `apply --undo --dry-run` MUST NOT move any files back!
+        rc = cli.main(["apply", "--db", str(fx["db_path"]), "--undo", "--dry-run"])
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert "would restore: 1" in out
+        assert "no files were moved" in out.lower()
+        assert q_dest.is_file()
+        assert not fx["dup_exact"].exists()
+
+        # 2. Unplugged drive Undo must refuse cleanly and NOT stamp undone_at!
+        unplugged = tmp_path / "driveB_unplugged"
+        fx["drive_b"].rename(unplugged)
+        try:
+            u_disc = quarantine.undo_batch(conn, batch_id=batch_id)
+            assert u_disc["drive_disconnected"] is True
+            assert u_disc["restored"] == 0
+            assert u_disc["fully_undone"] is False
+            row = conn.execute(
+                "SELECT undone_at FROM quarantine_batches WHERE batch_id = ?", (batch_id,)
+            ).fetchone()
+            assert row["undone_at"] is None
+        finally:
+            unplugged.rename(fx["drive_b"])
+
+        # After reconnecting, Undo restores cleanly.
+        u_ok = quarantine.undo_batch(conn, batch_id=batch_id)
+        assert u_ok["restored"] == 1
+        assert u_ok["fully_undone"] is True
+        assert fx["dup_exact"].is_file()
+
+        # 3. 0-byte move tampered to non-empty must be refused on Undo!
+        q_root = tmp_path / "ZeroRoot" / quarantine.QUARANTINE_DIR_NAME
+        q_root.mkdir(parents=True, exist_ok=True)
+        z_src = tmp_path / "ZeroRoot" / "empty.jpg"
+        z_dest = q_root / "empty.jpg"
+        z_dest.write_bytes(b"MZ evil payload")
+        cur = conn.execute(
+            "INSERT INTO quarantine_batches "
+            "(created_at, quarantine_root, file_count, total_bytes, undone_at) "
+            "VALUES ('2026-12-31T00:00:00+00:00', ?, 1, 0, NULL)",
+            (str(q_root),),
+        )
+        zb = cur.lastrowid
+        conn.execute(
+            "INSERT INTO quarantine_moves "
+            "(batch_id, group_key, source_path, dest_path, size_bytes, status, error) "
+            "VALUES (?, 'gzero', ?, ?, 0, 'moved', NULL)",
+            (zb, str(z_src), str(z_dest)),
+        )
+        conn.commit()
+        u_zero = quarantine.undo_batch(conn, batch_id=zb)
+        assert u_zero["restored"] == 0
+        assert u_zero["conflicts"] == 1
+        assert u_zero["size_mismatches"] == 1
+        assert not z_src.exists()
     finally:
         conn.close()

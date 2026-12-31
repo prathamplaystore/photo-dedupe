@@ -126,6 +126,7 @@ def iter_media_files(
     *,
     cancel_event: threading.Event | None = None,
     pause_event: threading.Event | None = None,
+    on_dir: Callable[[str, int], None] | None = None,
 ) -> Iterator[tuple[str, int, float, str]]:
     """Yield ``(path, size_bytes, mtime, ext)`` for media files under *root*.
 
@@ -136,10 +137,18 @@ def iter_media_files(
     must never abort a multi-hour scan.
     """
     stack: list[str] = [os.path.abspath(os.fspath(root))]
+    dirs_scanned = 0
+    last_dir_tick = 0.0
     while stack:
         if _wait_if_paused(pause_event, cancel_event):
             return
         current = stack.pop()
+        dirs_scanned += 1
+        if on_dir is not None:
+            now = time.monotonic()
+            if dirs_scanned == 1 or (now - last_dir_tick) >= 1.5:
+                last_dir_tick = now
+                on_dir(current, dirs_scanned)
         try:
             scan_it = os.scandir(current)
         except OSError as exc:
@@ -152,10 +161,12 @@ def iter_media_files(
                 if cancel_event is not None and cancel_event.is_set():
                     return
                 try:
-                    if entry.is_symlink() or _IS_JUNCTION(entry.path):
+                    if entry.is_symlink():
                         continue
                     if entry.is_dir(follow_symlinks=False):
                         if entry.name.lower() in SKIP_DIR_NAMES:
+                            continue
+                        if _IS_JUNCTION(entry.path):
                             continue
                         stack.append(os.path.abspath(entry.path))
                     elif entry.is_file(follow_symlinks=False):
@@ -163,10 +174,13 @@ def iter_media_files(
                             continue
                         ext = os.path.splitext(entry.name)[1].lower()
                         if ext in MEDIA_EXTENSIONS:
+                            abs_entry = os.path.abspath(entry.path)
+                            # SQLite requires valid UTF-8 strings; skip and log NTFS surrogate names.
+                            abs_entry.encode("utf-8")
                             st = entry.stat(follow_symlinks=False)
-                            yield os.path.abspath(entry.path), st.st_size, st.st_mtime, ext
-                except OSError as exc:
-                    log.warning("cannot stat entry %s: %s", entry.path, exc)
+                            yield abs_entry, st.st_size, st.st_mtime, ext
+                except (OSError, UnicodeEncodeError) as exc:
+                    log.warning("cannot stat or encode entry %r: %s", entry.path, exc)
                     if stats is not None:
                         stats.file_errors += 1
 
@@ -256,8 +270,52 @@ def run(
             disable=not show_progress,
             leave=True,
         )
+        progress_state = {
+            "dirs": 0,
+            "current_dir": root_str,
+            "last_emit": 0.0,
+            "last_flush": time.monotonic(),
+        }
+
+        def _emit_scan_progress(
+            force: bool = False,
+            _state: dict = progress_state,
+            _label: str = label,
+        ) -> None:
+            if on_progress is None:
+                return
+            now = time.monotonic()
+            if not force and (now - _state["last_emit"]) < 1.5:
+                return
+            _state["last_emit"] = now
+            on_progress(
+                {
+                    "phase": "scan",
+                    "done": stats.seen,
+                    "total": None,
+                    "drive_label": _label,
+                    "dirs_scanned": _state["dirs"],
+                    "current_dir": _state["current_dir"],
+                    "errors": stats.dir_errors + stats.file_errors,
+                }
+            )
+
+        def _on_dir(
+            dir_path: str,
+            dir_count: int,
+            _state: dict = progress_state,
+            _emit: Callable[..., None] = _emit_scan_progress,
+        ) -> None:
+            _state["dirs"] = dir_count
+            _state["current_dir"] = dir_path
+            _emit(force=True)
+
         for path, size, mtime, ext in iter_media_files(
-            root_str, stats, cancel_event=cancel_event, pause_event=pause_event
+            root_str,
+            stats,
+            cancel_event=cancel_event,
+            pause_event=pause_event,
+            on_dir=_on_dir,
         ):
             batch.append(
                 {
@@ -271,18 +329,14 @@ def run(
             stats.seen += 1
             stats.bump_drive(label)
             bar.update(1)
-            if len(batch) >= batch_size:
+            now_mono = time.monotonic()
+            if len(batch) >= batch_size or (now_mono - progress_state["last_flush"]) >= 5.0:
                 flush()
-            if on_progress is not None and (stats.seen % 64 == 0 or len(batch) == 0):
-                on_progress(
-                    {
-                        "phase": "scan",
-                        "done": stats.seen,
-                        "total": None,
-                        "drive_label": label,
-                        "errors": stats.dir_errors + stats.file_errors,
-                    }
-                )
+                progress_state["last_flush"] = now_mono
+            if stats.seen % 64 == 0 or len(batch) == 0:
+                _emit_scan_progress(force=True)
+            else:
+                _emit_scan_progress(force=False)
             if _wait_if_paused(pause_event, cancel_event, flush):
                 stats.cancelled = True
                 break
